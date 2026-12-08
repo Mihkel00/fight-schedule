@@ -34,6 +34,11 @@ NEGATIVE_TTL_HOURS = 24 * 7     # retry unknown names weekly
 RESOLVER_VERSION = 4            # bump when resolve_title changes; see _needs_recheck
 
 
+PARSER_VERSION = 2              # bump when parse_profile reads an article differently: profiles read by an
+                                # older parser are fetched again on the next run (v1 let a later record
+                                # block in the infobox overwrite the fighter's own; MISTAKES.md 2026-12-08)
+
+
 NEGATIVE_RECHECK_BELOW = 3      # "no article" from resolvers older than this is looked at again
 RENAMED_RECHECK_BELOW = 4       # an article under another title from older resolvers is checked again
                                 # (v3 accepted a footballer's page for boxer Eric Sanchez)
@@ -96,6 +101,11 @@ def _needs_recheck(name, entry):
     return version < RENAMED_RECHECK_BELOW and not _wiki._matching_title(name, [entry['title']])
 
 
+def _read_by_older_parser(entry):
+    """A stored article that the current parser might read differently."""
+    return bool(entry and entry.get('title') and (entry.get('parser') or 1) < PARSER_VERSION)
+
+
 def _profile_work_list(fights, profiles):
     """Names to (re)fetch, most useful first: recent results, then soonest upcoming."""
     today = date.today()
@@ -111,15 +121,16 @@ def _profile_work_list(fights, profiles):
             entry = profiles.get(k)
             if _needs_recheck(name, entry):
                 entry = None    # decided by an older resolver: look again now
+            reread = _read_by_older_parser(entry)   # not waiting for the weekly refresh
             if recent_iso <= d < today_iso:
                 # results pending: refresh often, and only for fighters with an article
-                if entry and entry.get('title') and _hours_since(entry.get('fetched_at', '')) < RESULT_TTL_HOURS:
+                if entry and entry.get('title') and not reread and _hours_since(entry.get('fetched_at', '')) < RESULT_TTL_HOURS:
                     continue
                 if entry and not entry.get('title') and _hours_since(entry.get('fetched_at', '')) < NEGATIVE_TTL_HOURS:
                     continue
                 prio = (0, d)
             else:
-                if entry and _hours_since(entry.get('fetched_at', '')) < (PROFILE_TTL_HOURS if entry.get('title') else NEGATIVE_TTL_HOURS):
+                if entry and not reread and _hours_since(entry.get('fetched_at', '')) < (PROFILE_TTL_HOURS if entry.get('title') else NEGATIVE_TTL_HOURS):
                     continue
                 prio = (1, d)
             if k not in wanted or prio < wanted[k][0]:
@@ -161,7 +172,9 @@ def refresh_profiles(fights, max_fetch=150):
             profiles[k] = {
                 'name': name, 'sport': sport, 'title': title if profile else None,
                 'profile': profile, 'fetched_at': datetime.now().isoformat(),
-                'resolver': RESOLVER_VERSION,
+                # 'parser' is the parser that last tried the article. A profile kept after a failed
+                # read gets it too, so an article that cannot be read is tried weekly, not on every run.
+                'resolver': RESOLVER_VERSION, 'parser': PARSER_VERSION,
             }
             fetched += 1
             if fetched % 10 == 0:

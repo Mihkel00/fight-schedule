@@ -6,6 +6,37 @@ points out a mistake or one is discovered — before fixing it.
 
 ---
 
+## 2026-12-08 — Amateur, boxing and kickboxing records were shown as the fighter's record
+
+**What happened:** Ignacio Bahamondes (18-7 in MMA) was shown as 35-0-1, his
+amateur kickboxing record. Amanda Serrano (50-4-1 as a boxer) was shown as
+2-0-1, her MMA record. Geoff Neal, Bo Nickal, Benoît Saint Denis, Chase
+Hooper, Karolina Kowalkiewicz, Anthony Pettis and Demsey McKean were wrong the
+same way, and Charles Johnson and Chidi Njokuani carried draws from their
+boxing and kickboxing records. 51 of 482 stored profiles had a record that
+disagreed with the last line of their own fight list (some of those are only
+one fight behind). The AI previews are written from these records. Found on
+2026-12-08 while comparing the tale of the tape with another data source; it
+had been live since the profiles were built.
+
+**Root cause:** A Wikipedia infobox can hold several record blocks, each under
+its own heading ("Mixed martial arts record", "Professional boxing record",
+"Kickboxing record", "Amateur record"), in any order. The parser skipped the
+headings and read every "Wins" / "Losses" / "Draws" / "Total" row into the same
+fields, so a later block overwrote an earlier one, and a block with no
+"Losses" row left the other block's losses in place. It was written from
+fighters with one record block and never run on a fighter who had competed in
+a second sport. Nothing compared the record with the fight list beside it,
+which had the right numbers all along.
+
+**Rule:** A value read from a labelled row belongs to the heading it sits
+under; the parser reads the heading and takes only the block for the fighter's
+sport, and shows no record when that block is missing. A parser for a page
+that can repeat a label is tested on real pages that do repeat it (a second
+sport before and after, an amateur block, a heading with a footnote). When the
+parser changes, stored profiles read by the old one are fetched again
+(`PARSER_VERSION`), as negative entries are after a resolver change.
+
 ## 2026-11-17 — A footballer's article was accepted as boxer Eric Sanchez
 
 **What happened:** The new rule for articles under another title accepted

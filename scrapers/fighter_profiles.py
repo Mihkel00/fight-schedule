@@ -203,11 +203,53 @@ def _inches(text):
     return float(m.group(1)) if m else None
 
 
-def _parse_infobox(soup):
+# An infobox can hold several record blocks, each under its own heading and in any
+# order: "Mixed martial arts record", "Professional boxing record", "Boxing record",
+# "Kickboxing record", "Amateur record", "Amateur kickboxing record". Every block has
+# its own "Total" / "Wins" / "Losses" / "Draws" rows, and a block leaves out the rows
+# that are empty. Only the block for the fighter's sport is that fighter's record.
+_RECORD_FOR_SPORT = {'UFC': 'mma', 'Boxing': 'boxing'}
+_RECORD_ROWS = {'total fights', 'total', 'wins', 'losses', 'draws', 'no contests', 'no contest',
+                'win by ko', 'wins by ko', 'by knockout', 'by submission', 'by decision'}
+_RECORD_HEADINGS = (('mma', re.compile(r'(professional )?mixed martial arts record')),
+                    ('boxing', re.compile(r'(professional )?boxing record')))
+
+
+def _record_block(heading):
+    """Which record block an infobox heading opens: 'mma', 'boxing', 'other' (another
+    sport, amateur, exhibition), or None when the heading is not about a record."""
+    low = re.sub(r'\s+', ' ', heading.lower()).strip()
+    if 'record' not in low:
+        return None
+    for kind, pattern in _RECORD_HEADINGS:
+        if pattern.fullmatch(low):
+            return kind
+    return 'other'
+
+
+def _pick_record(blocks, sport):
+    """The record for `sport` out of the blocks found, {} when the page has none for it.
+    `blocks` maps 'mma' / 'boxing' / 'other' / None (rows under no record heading) to a record."""
+    wanted = _RECORD_FOR_SPORT.get(sport)
+    if wanted:
+        if wanted in blocks:
+            return blocks[wanted]
+    else:
+        for kind in blocks:             # no sport given: the first professional block on the page
+            if kind in ('mma', 'boxing'):
+                return blocks[kind]
+    # A page with no record heading at all (an older layout): its rows are all there is.
+    return blocks.get(None, {}) if set(blocks) <= {None} else {}
+
+
+def _parse_infobox(soup, sport=None):
     ib = soup.find('table', class_='infobox')
     if not ib:
         return {}
-    out = {'record': {}}
+    out = {}
+    blocks = {}      # record rows by the heading they sit under; see _record_block
+    block = None     # the block being read; None until a record heading
+    record = None    # ...and its rows, None while inside a block that is not kept
     section = None   # 'wins' / 'losses' / 'draws' for the "By knockout" sub-rows
     for tr in ib.find_all('tr'):
         th, td = tr.find('th'), tr.find('td')
@@ -215,6 +257,10 @@ def _parse_infobox(soup):
             continue
         label = _strip_refs(th.get_text(' ', strip=True)).replace('\xa0', ' ')
         if not td:
+            # A heading row: it ends the block above it and may open a record block.
+            block, section, record = _record_block(label), None, None
+            if block and block not in blocks:       # a second block of a kind does not overwrite the first
+                record = blocks[block] = {}
             continue
         value = _strip_refs(td.get_text(' ', strip=True)).replace('\xa0', ' ')
         low = label.lower()
@@ -242,23 +288,29 @@ def _parse_infobox(soup):
             out.setdefault('division', value)
         elif low in ('nickname', 'other names'):
             out.setdefault('nickname', value)
-        elif low in ('total fights', 'total'):
-            out['record']['total'] = _int(value)
-        elif low == 'wins':
-            out['record']['wins'] = _int(value); section = 'wins'
-        elif low == 'losses':
-            out['record']['losses'] = _int(value); section = 'losses'
-        elif low == 'draws':
-            out['record']['draws'] = _int(value); section = 'draws'
-        elif low in ('no contests', 'no contest'):
-            out['record']['no_contests'] = _int(value)
-        elif low in ('win by ko', 'wins by ko', 'by knockout') and section in (None, 'wins'):
-            out['record']['ko_wins'] = _int(value)
-        elif low == 'by submission' and section == 'wins':
-            out['record']['sub_wins'] = _int(value)
-        elif low == 'by decision' and section == 'wins':
-            out['record']['dec_wins'] = _int(value)
+        elif low in _RECORD_ROWS:
+            if record is None:
+                if block is not None:
+                    continue                            # a row of a block that is not kept
+                record = blocks.setdefault(None, {})    # a record row under no record heading
+            if low in ('total fights', 'total'):
+                record['total'] = _int(value)
+            elif low == 'wins':
+                record['wins'] = _int(value); section = 'wins'
+            elif low == 'losses':
+                record['losses'] = _int(value); section = 'losses'
+            elif low == 'draws':
+                record['draws'] = _int(value); section = 'draws'
+            elif low in ('no contests', 'no contest'):
+                record['no_contests'] = _int(value)
+            elif low in ('win by ko', 'wins by ko', 'by knockout') and section in (None, 'wins'):
+                record['ko_wins'] = _int(value)
+            elif low == 'by submission' and section == 'wins':
+                record['sub_wins'] = _int(value)
+            elif low == 'by decision' and section == 'wins':
+                record['dec_wins'] = _int(value)
 
+    out['record'] = _pick_record(blocks, sport)
     if out.get('dob'):
         try:
             b = date.fromisoformat(out['dob']); t = date.today()
@@ -332,7 +384,7 @@ def _parse_record_rows(table, headers):
 def parse_profile(html, title=None, sport=None):
     """Parse a Wikipedia article's rendered HTML into a profile dict."""
     soup = BeautifulSoup(html, 'html.parser')
-    profile = _parse_infobox(soup)
+    profile = _parse_infobox(soup, sport)
     table, headers = _find_record_table(soup)
     profile['fights'] = _parse_record_rows(table, headers) if table else []
     profile['title'] = title

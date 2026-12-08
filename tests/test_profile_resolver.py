@@ -190,11 +190,12 @@ def test_renamed_titles_from_the_faulty_resolver_are_checked_again():
     fresh = datetime.now().isoformat()
     fights = [{'fighter1': 'Eric Sanchez', 'fighter2': 'Shara Magomedov', 'date': '2026-12-11', 'sport': 'Boxing'},
               {'fighter1': 'Brian Ortega', 'fighter2': 'Joel Camilleri', 'date': '2026-12-11', 'sport': 'UFC'}]
+    read = {'parser': profile_store.PARSER_VERSION}    # read by the current parser: only the resolver is in question
     profiles = {
-        'eric sanchez': {'title': 'Érick Sánchez', 'fetched_at': fresh, 'resolver': 3},          # renamed, v3: recheck
-        'shara magomedov': {'title': 'Sharabutdin Magomedov', 'fetched_at': fresh,
+        'eric sanchez': {'title': 'Érick Sánchez', 'fetched_at': fresh, 'resolver': 3, **read},  # renamed, v3: recheck
+        'shara magomedov': {'title': 'Sharabutdin Magomedov', 'fetched_at': fresh, **read,
                             'resolver': profile_store.RESOLVER_VERSION},                       # renamed, current: keep
-        'brian ortega': {'title': 'Brian Ortega', 'fetched_at': fresh, 'resolver': 3},          # exact title: keep
+        'brian ortega': {'title': 'Brian Ortega', 'fetched_at': fresh, 'resolver': 3, **read},  # exact title: keep
         'joel camilleri': {'title': None, 'fetched_at': fresh, 'resolver': 3},                  # v3 miss: keep
     }
     assert [n for n, _ in profile_store._profile_work_list(fights, profiles)] == ['Eric Sanchez']
