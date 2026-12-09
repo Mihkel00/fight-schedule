@@ -16,6 +16,7 @@
     tr:hover td { background: #1f1f1f; }
     .empty { text-align: center; padding: 40px; color: #998c8a; }
     .time-val { color: #fb923c; font-weight: 600; font-size: 1.1rem; }
+    .st.ok { color: #4ade80; } .st.bad { color: #f87171; }
 </style>
 
 <div class="admin-panel">
@@ -31,7 +32,8 @@
                 <tr>
                     <th>Matchup</th>
                     <th>Date</th>
-                    <th>Override Time</th>
+                    <th>Time (UTC)</th>
+                    <th>Status</th>
                     <th>Actions</th>
                 </tr>
             </thead>
@@ -41,6 +43,7 @@
                     <td><strong>{{ item.matchup }}</strong></td>
                     <td>{{ item.date }}</td>
                     <td><span class="time-val">{{ item.time }}</span></td>
+                    <td>{% if not item.valid %}<span class="st bad">Not a 24-hour time: ignored</span>{% elif item.matches %}<span class="st ok">Applies</span>{% else %}<span class="st bad">No fight matches: does nothing</span>{% endif %}</td>
                     <td>
                         <a href="{{ url_for('.delete', idx=loop.index0) }}" class="btn btn-danger" onclick="return confirm('Delete this override?')">Delete</a>
                     </td>

@@ -149,37 +149,76 @@ class BigNameFighterView(ProtectedBaseView):
         return redirect(url_for('.index'))
 
 
+def _schedule_fight_keys():
+    """The key of every fight in the cached schedule, as an override must spell it."""
+    import fight_store
+    try:
+        with open(data_path('fights_cache.json'), encoding='utf-8') as f:
+            fights = json.load(f).get('fights', [])
+    except Exception:
+        return set()
+    fights = fight_store.apply_time_corrections([dict(x) for x in fights])
+    return {fight_store.get_fight_key(x) for x in fights if x.get('fighter1') and x.get('fighter2') and x.get('date')}
+
+
 class TimeOverrideView(ProtectedBaseView):
     """Manage time overrides"""
 
     @expose('/')
     def index(self):
+        import fight_store
         model = TimeOverride()
         items = model.get_all()
+        keys = _schedule_fight_keys()
+        for item in items:
+            item['valid'] = fight_store.clean_override_time(item['time']) is not None
+            item['matches'] = item['fight_key'] in keys
         return self.render('admin/time_overrides.html', items=items)
 
     @expose('/add', methods=['GET', 'POST'])
     def add(self):
         if request.method == 'POST':
+            import difflib
+            import fight_store
+            from datetime import datetime as _dt
+            from flask import flash
             model = TimeOverride()
-            matchup = request.form.get('matchup', '').strip()[:400]
+            matchup = ' '.join(request.form.get('matchup', '').split())[:400]
             date = request.form.get('date', '').strip()[:10]
-            time_val = request.form.get('time', '').strip()[:20]
+            typed = request.form.get('time', '').strip()[:20]
+            time_val = fight_store.clean_override_time(typed)
 
-            item = {
-                'matchup': matchup,
-                'date': date,
-                'time': time_val,
-                'fight_key': f"{matchup}|{date}"
-            }
+            errors = []
+            if ' vs ' not in matchup:
+                errors.append('The matchup is two names with " vs " between them, as the site shows them.')
+            try:
+                _dt.strptime(date, '%Y-%m-%d')
+            except ValueError:
+                errors.append('The date is not a date.')
+            if not time_val:
+                errors.append(f'"{typed}" is not a time the site can read. Enter 24-hour UTC as HH:MM, for example 19:00.')
+            if errors:
+                return self.render('admin/time_override_form.html',
+                                   item={'matchup': matchup, 'date': date, 'time': typed}, errors=errors)
 
-            items = model.get_all()
-            items.append(item)
+            fight_key = f"{matchup}|{date}"
+            items = [i for i in model.get_all() if i['fight_key'] != fight_key]
+            items.append({'matchup': matchup, 'date': date, 'time': time_val, 'fight_key': fight_key})
             model.save_all(items)
 
+            keys = _schedule_fight_keys()
+            if fight_key in keys:
+                flash(f'Saved. {matchup} on {date} is now {time_val} UTC.', 'success')
+            else:
+                names = {k.split('|')[0]: k.split('|')[1] for k in keys}
+                near = difflib.get_close_matches(matchup, list(names), n=3, cutoff=0.6)
+                same_names = [f'{m} on {names[m]}' for m in near]
+                hint = (' Closest on the schedule: ' + '; '.join(same_names) + '.') if same_names else ''
+                flash(f'Saved, but it does nothing yet: no fight on the schedule is called exactly '
+                      f'"{matchup}" on {date}.{hint}', 'error')
             return redirect(url_for('.index'))
 
-        return self.render('admin/time_override_form.html', item=None)
+        return self.render('admin/time_override_form.html', item=None, errors=[])
 
     @expose('/delete/<int:idx>')
     def delete(self, idx):

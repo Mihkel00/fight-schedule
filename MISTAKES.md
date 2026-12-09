@@ -6,6 +6,30 @@ points out a mistake or one is discovered — before fixing it.
 
 ---
 
+## 2026-12-09 — The admin's time override asked for a time the site cannot read
+
+**What happened:** The "Time Overrides" form in the admin says to enter the
+time "as you want it displayed (e.g. 9:00 PM ET)". The site stores a time as
+24-hour UTC and reads the first five characters. Typed as the form says, a
+9 pm ET fight showed "4am ET / 9am UK", and the calendar feed carried
+`DTSTART:20261219T900 PM ET00Z`, which is not a date. Nothing checked what
+was typed. An override on an estimated time left "Estimated" beside it, and a
+matchup spelled differently from the site's did nothing and said nothing.
+Found on 2026-12-09 on a local copy, when the owner asked whether the
+override works; the live file was empty, so no visitor saw any of it.
+
+**Root cause:** The form was written on 2026-09-13, when times were shown as
+typed; the times became UTC later and the form, its hint and
+`apply_time_overrides` were not looked at again, because nothing tested them:
+no test set an override and read a page. A value typed by hand went into the
+cache with no check at either end, where every scraped value is parsed.
+
+**Rule:** A value typed by a person is checked where it is typed and again
+where it is used, and the form's hint is tested against what the site reads.
+A tool that can do nothing (no fight by that name) says so. When a stored
+format changes, every way a value gets into the store is on the list, the
+admin's forms included.
+
 ## 2026-12-09 — The source's estimated start times were shown as firm, and nothing checked a time
 
 **What happened:** boxingschedule.co labels every start time "Estimated event
