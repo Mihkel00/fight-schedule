@@ -56,7 +56,11 @@ def test_it_says_which_cards_left_and_which_of_them_is_kept():
     lopez = next(x for x in r['left'] if x['fight'].startswith('Luis Alberto Lopez'))
     assert (lopez['days_out'], lopez['kept']) == (4, False)
     assert 'Dmitry Bivol v Callum Smith (2026-12-12, 3 days out): The source no longer lists it; it is kept by hand.' in _texts(r)
-    assert 'Luis Alberto Lopez v Angel Garcia (2026-12-13, 4 days out): The source no longer lists it and it is off the site.' in _texts(r)
+    # Kissimmee goes on under a new main event, so the report says the card is still there
+    assert ('Luis Alberto Lopez v Angel Garcia (2026-12-13, 4 days out): The source took it off its card and it is off '
+            'the site; the rest of the card is still listed.') in _texts(r)
+    assert ('Jokin Garcia v Laid Douadi (2026-12-19, 10 days out): The source no longer lists it and it is off the site. '
+            'Cancelled, or dropped while on?') in _texts(r)
 
 
 def test_a_card_a_month_out_is_in_the_report_but_not_in_the_lines_to_read():
@@ -83,13 +87,34 @@ def test_it_says_the_source_moved_fury_v_joshua_and_that_the_checked_time_holds(
     assert (fix['state'], fix['bouts']) == ('applied', 12)
 
 
-def test_a_correction_the_source_has_walked_away_from_is_named():
-    """The corrections as they stood that morning, before 17:30 was added: what the next scrape would have met."""
+def _that_morning():
+    """The corrections as they stood that morning, before 17:30 was added: what the next scrape met."""
     old = json.loads(json.dumps(fight_store.load_time_corrections()))
-    fury = next(c for c in old if c['card'].startswith('Tyson Fury'))
-    del fury['times']['2026-12-11 17:30']
+    del next(c for c in old if c['card'].startswith('Tyson Fury'))['times']['2026-12-11 17:30']
+    return old
+
+
+def test_a_checked_time_holds_over_an_estimate_the_entry_never_named():
+    old = _that_morning()
     before = fight_store.apply_time_corrections(B.parse(read_fixture(EARLIER))['fights'], old)
     after = fight_store.apply_time_corrections(B.parse(read_fixture(LATER))['fights'], old)
+    r = R.build(before, after, today=DAY, corrections=old, kept=[], overrides={})
+    fix = next(x for x in r['fixes'] if x['card'] == 'Tyson Fury vs Anthony Joshua')
+    assert (fix['state'], fix['source_says'], fix['outlasts']) == ('applied', [], ['2026-12-11 17:30'])
+    assert ('Tyson Fury v Anthony Joshua: the source moved it from 2026-12-11 19:00 to 2026-12-11 17:30. '
+            'The hand-checked 2026-12-11 23:00 still shows.') in _texts(r)
+    assert 'no longer applies' not in _texts(r)
+
+
+def test_a_correction_the_source_has_walked_away_from_is_named():
+    """A time the source no longer calls an estimate is the source's to give."""
+    old = _that_morning()
+    before = fight_store.apply_time_corrections(B.parse(read_fixture(EARLIER))['fights'], old)
+    later = B.parse(read_fixture(LATER))['fights']
+    for f in later:
+        if f['venue'] == 'Cardiff, Wales' and f['date'] == '2026-12-11':
+            f['time_estimated'] = False
+    after = fight_store.apply_time_corrections(later, old)
     r = R.build(before, after, today=DAY, corrections=old, kept=[], overrides={})
     fix = next(x for x in r['fixes'] if x['card'] == 'Tyson Fury vs Anthony Joshua')
     assert (fix['state'], fix['source_says'], fix['expects']) == ('not applied', ['2026-12-11 17:30'], ['2026-12-11 19:00'])

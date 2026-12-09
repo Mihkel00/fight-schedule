@@ -40,7 +40,10 @@ When the owner points out a mistake, or one is discovered, add an entry to
   site shows it as one (`time_estimated`). `time_corrections.json` (in the repo,
   not on the volume) holds hand-checked times: each entry names a card, the
   source value it replaces (a time, or `TBA` where the source gave none) and
-  the evidence, and stops applying when the source changes. The admin's "Time Overrides" (`time_overrides.json`, on the volume)
+  the evidence. It keeps applying when the source only changes its estimate
+  (same card, same day, and the entry gives that day one start); a time the
+  source does not call an estimate, or another day, and the source wins and
+  the scrape report says "not applied". The admin's "Time Overrides" (`time_overrides.json`, on the volume)
   sets a time per fight, as 24-hour UTC, and marks it checked; it cannot move
   a date, anything that is not `HH:MM` is refused and ignored, and its list
   says which overrides match no fight.
@@ -51,12 +54,26 @@ When the owner points out a mistake, or one is discovered, add an entry to
   The source wins as soon as it lists any bout of the card again. The source
   cannot report a kept card cancelled: taking the entry out of the file does,
   so a kept card is checked again in fight week.
+- Held cards: a whole card that leaves the source within 7 days of its date
+  (`fight_store.HOLD_DAYS`) stays on the site until its day, marked `held`
+  (`fight_store.hold_dropped_cards`, in the scrape only). Not held: a bout
+  leaving a card the source still lists (same event name, or same venue, on
+  the same day), a card whose main-event fighter is listed in another fight,
+  and anything from a sport whose scrape failed. The source listing it again
+  releases it. Boxing cards are told apart by city and day, so of two cards
+  in one city on one day, one dropped is not held.
+- Fights removed by hand: `removed_fights.json` (in the repo) takes a fight
+  down that is off, whether the source still lists it or the site is holding
+  it: the bouts, the day, who says so. It names a day, so a fight put back
+  on another date shows again. Applied in the scrape and on every cache
+  load. A held card goes bout by bout: list every bout to take it all down.
 - The scrape report: `schedule_report.py` compares each scrape with the
   schedule as it stood and writes `schedule_changes.json` (on the volume):
   fights that left before their day, opponents changed, times and dates the
-  source moved, new fights, and the state of every hand fix. The lines worth
-  a person's look (a main event within 14 days, a correction that no longer
-  applies, a boxing source with no new card for 10 days) are emailed once
+  source moved, new fights, and the state of every hand fix and held card.
+  The lines worth a person's look (a main event within 14 days, a card being
+  held, a correction that no longer applies, a removal the source has made
+  pointless, a boxing source with no new card for 10 days) are emailed once
   through `alerts.py` and shown in the admin under "Schedule Changes" and in
   the debug API (`part=changes`). It reads; it never changes what is shown,
   and a failure in it cannot stop a scrape.

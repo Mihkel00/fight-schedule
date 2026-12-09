@@ -11,8 +11,9 @@ what they listed before and writes down the difference:
               named or replaced, not a card that left
     moved     the same fight, a different day or time at the source
     new       listed now, not before
-    fixes     each hand fix (time_corrections.json, kept_cards.json, the
-              admin's time overrides) and whether it still does anything
+    fixes     each hand fix (time_corrections.json, kept_cards.json,
+              removed_fights.json, the admin's time overrides) and each card
+              held through fight week, and whether it still does anything
 
 "look" holds the few lines a person should read; they are emailed once
 (alerts.py) and shown in the admin and the debug API (part=changes).
@@ -57,9 +58,9 @@ def _line(f, today, **more):
 
 def _listed(fights, today):
     """Coming fights as the sources list them: {(sport, pair): fight}. A card
-    kept by hand is not the source's, and a finished one is not coming."""
+    kept by hand or held is not the source's, and a finished one is not coming."""
     return {(f.get('sport'), fight_store._pair(f)): f for f in fights
-            if not f.get('kept') and _said(f)[:10] >= today}
+            if not f.get('kept') and not f.get('held') and _said(f)[:10] >= today}
 
 
 def _correction_states(after, corrections, today):
@@ -77,8 +78,10 @@ def _correction_states(after, corrections, today):
             state = 'not applied'
         else:
             state = 'applied'
+        # a checked time that holds over an estimate the entry never named
+        outlasts = sorted({f['source_start'] for f in card if f.get('source_start') and f['source_start'] not in times})
         out.append({'kind': 'correction', 'card': c.get('card'), 'state': state, 'bouts': len(card),
-                    'source_says': missed, 'expects': sorted(times)})
+                    'source_says': missed, 'expects': sorted(times), 'outlasts': outlasts})
     return out
 
 
@@ -98,23 +101,54 @@ def _kept_states(after, kept, today):
     return out
 
 
+def _held_states(after, today):
+    cards = {}
+    for f in after:
+        if f.get('held') and (f.get('date') or '') >= today:
+            cards.setdefault(fight_store._card_key(f), []).append(f)
+    out = []
+    for key, bouts in cards.items():
+        main = next((b for b in bouts if _is_main(b)), bouts[0])
+        out.append({'kind': 'held card', 'card': f"{main.get('fighter1')} vs {main.get('fighter2')}", 'state': 'held',
+                    'bouts': len(bouts), 'date': main.get('date'), 'since': main.get('held_since')})
+    return out
+
+
+def _removed_states(listed_raw, removed, today):
+    """listed_raw: what the sources list before anything is removed."""
+    out = []
+    for e in removed:
+        pairs = {fight_store._pair(b) for b in e.get('fights') or []}
+        there = [f for f in listed_raw if f.get('sport') == e.get('sport') and fight_store._pair(f) in pairs
+                 and e.get('date') in (f.get('date'), _said(f)[:10])]
+        state = 'over' if (e.get('date') or '') < today else 'removed' if there else 'not listed anyway'
+        out.append({'kind': 'removed fight', 'card': e.get('card'), 'state': state, 'bouts': len(pairs),
+                    'date': e.get('date'), 'checked': e.get('checked')})
+    return out
+
+
 def _override_states(after, overrides):
     keys = {fight_store.get_fight_key(f) for f in after}
     return [{'kind': 'time override', 'card': k, 'state': 'applied' if k in keys else 'matches no fight'}
             for k in sorted(overrides)]
 
 
-def build(before, after, today=None, corrections=None, kept=None, overrides=None, sources_ok=None):
+def build(before, after, today=None, corrections=None, kept=None, overrides=None, sources_ok=None,
+          removed=None, listed_raw=None):
     """The report for one scrape. before: the schedule as it stood; after: as
     it is about to be saved. sources_ok: {'Boxing': bool, 'UFC': bool}; a
-    sport whose scrape failed was carried forward and has nothing to compare."""
+    sport whose scrape failed was carried forward and has nothing to compare.
+    listed_raw: the scrape before anything was removed by hand (default: after)."""
     today = today or date.today().isoformat()
     corrections = fight_store.load_time_corrections() if corrections is None else corrections
     kept = fight_store.load_kept_cards() if kept is None else kept
     overrides = fight_store.load_time_overrides() if overrides is None else overrides
+    removed = fight_store.load_removed_fights() if removed is None else removed
     ok = sources_ok or {}
     was, now = _listed(before, today), _listed(after, today)
     kept_pairs = {(f.get('sport'), fight_store._pair(f)) for f in after if f.get('kept')}
+    held_pairs = {(f.get('sport'), fight_store._pair(f)) for f in after if f.get('held')}
+    cards_now = {m for f in now.values() for m in fight_store._card_marks(f)}
     by_name = {}
     for key, f in now.items():
         for name in (f.get('fighter1'), f.get('fighter2')):
@@ -133,7 +167,8 @@ def build(before, after, today=None, corrections=None, kept=None, overrides=None
                 changed.append(_line(f, today, now=f"{again.get('fighter1')} v {again.get('fighter2')}",
                                      now_date=_said(again)[:10]))
             else:
-                left.append(_line(f, today, kept=key in kept_pairs))
+                left.append(_line(f, today, kept=key in kept_pairs, held=key in held_pairs,
+                                  card_listed=bool(fight_store._card_marks(f) & cards_now)))
         elif _said(now[key]) != _said(f):
             moved.append(_line(now[key], today, was=_said(f), now=_said(now[key]),
                                shown=f"{now[key].get('date')} {now[key].get('time')}",
@@ -141,6 +176,7 @@ def build(before, after, today=None, corrections=None, kept=None, overrides=None
     if before:
         new = [_line(f, today) for key, f in now.items() if key not in was and ok.get(key[0], True) is not False]
     fixes = (_correction_states(after, corrections, today) + _kept_states(after, kept, today)
+             + _held_states(after, today) + _removed_states(after if listed_raw is None else listed_raw, removed, today)
              + _override_states(after, overrides))
     order = lambda x: (not x['main'], x['days_out'] if x['days_out'] is not None else 9999, x['fight'])
     report = {'at': datetime.utcnow().strftime('%Y-%m-%dT%H:%M:%SZ'), 'today': today,
@@ -158,6 +194,10 @@ def look(report, quiet=None):
     for x in report['left']:
         if x['main'] and x['days_out'] is not None and x['days_out'] <= NEAR_DAYS:
             what = ('The source no longer lists it; it is kept by hand.' if x.get('kept') else
+                    'The source no longer lists its card. The card is held on the site until its day; if it is '
+                    'cancelled, add it to removed_fights.json.' if x.get('held') else
+                    'The source took it off its card and it is off the site; the rest of the card is still listed.'
+                    if x.get('card_listed') else
                     'The source no longer lists it and it is off the site. Cancelled, or dropped while on?')
             out.append({'key': f"left|{x['sport']}|{x['fight']}|{x['date']}",
                         'text': f"{x['fight']} ({x['date']}, {x['days_out']} day{'' if x['days_out'] == 1 else 's'} out): {what}"})
@@ -179,6 +219,9 @@ def look(report, quiet=None):
         if x['kind'] == 'kept card' and x['state'] == 'source lists it again':
             out.append({'key': f"relisted|{x['card']}",
                         'text': f"{x['card']}: the source lists it again, so the hand-kept entry does nothing and can go."})
+        if x['kind'] == 'removed fight' and x['state'] == 'not listed anyway':
+            out.append({'key': f"unlisted|{x['card']}|{x['date']}",
+                        'text': f"{x['card']} ({x['date']}): the source no longer lists it, so the removal does nothing and can go."})
         if x['kind'] == 'time override' and x['state'] == 'matches no fight':
             out.append({'key': f"override|{x['card']}", 'text': f"Time override {x['card']} matches no fight."})
     for sport, days in (quiet or {}).items():
@@ -201,9 +244,10 @@ def text(report):
         lines += ['', f"{title}: {len(items)} fights, {len(mains)} main events"]
         for x in mains[:25]:
             extra = (f" {x['was']} -> {x['now']}" if name == 'moved' else f" -> {x['now']} ({x['now_date']})" if name == 'changed'
-                     else ' (kept by hand)' if x.get('kept') else '')
+                     else ' (kept by hand)' if x.get('kept') else ' (held)' if x.get('held') else '')
             lines.append(f"  {x['date']}  {x['fight']}{extra}")
-    held = [x for x in report.get('fixes', []) if x['state'] in ('not applied', 'source lists it again', 'matches no fight')]
+    held = [x for x in report.get('fixes', []) if x['state'] in ('not applied', 'source lists it again', 'matches no fight',
+                                                                  'not listed anyway')]
     if held:
         lines += ['', 'Hand fixes that do nothing now:'] + [f"  {x['kind']}: {x['card']} ({x['state']})" for x in held]
     return '\n'.join(lines).strip()

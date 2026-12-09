@@ -1,6 +1,6 @@
 """Start times: what the source calls an estimate is kept as one, and a
-hand-checked time replaces the source's only while the source still says the
-wrong thing (MISTAKES.md 2026-12-09). The pages are production's own, saved on
+hand-checked time replaces the source's until the source gives a time it does
+not call an estimate, or moves the day (MISTAKES.md 2026-12-09). The pages are production's own, saved on
 9 December 2026: boxingschedule.co and ESPN's February scoreboard."""
 import datetime
 import json
@@ -187,13 +187,61 @@ def test_a_corrected_fight_is_not_corrected_again():
     assert (crute['date'], crute['time'], crute['source_start']) == ('2027-02-06', '22:00', '2027-02-06 19:00')
 
 
-def test_a_source_that_changes_its_time_wins():
-    fights = _boxing()
+def _cardiff(change, corrections=None, drop=()):
+    """The page with Friday's Cardiff card changed at the source, then corrected."""
+    fights = [f for f in _boxing() if f['fighter1'] not in drop]
     for f in fights:
         if f['venue'] == 'Cardiff, Wales' and f['date'] == '2026-12-11':
-            f['time'] = '22:30'                                   # the source moved on
-    fury = next(f for f in fight_store.apply_time_corrections(fights) if f['fighter1'] == 'Tyson Fury')
-    assert (fury['time'], fury['time_estimated']) == ('22:30', True) and 'source_start' not in fury
+            f.update(change)
+    return fight_store.apply_time_corrections(fights, corrections)
+
+
+def _only_1900():
+    """The Fury entry as first written: it names 19:00 and nothing else."""
+    rules = json.loads(json.dumps(fight_store.load_time_corrections()))
+    fury = next(c for c in rules if c['card'].startswith('Tyson Fury'))
+    fury['times'] = {'2026-12-11 19:00': '2026-12-11 23:00'}
+    return rules
+
+
+def test_a_checked_time_outlasts_the_sources_next_estimate():
+    """What happened on 9 December: 19:00 became 17:30, still an estimate, and
+    the checked 23:00 was gone until somebody added the new time by hand."""
+    card = _card(_cardiff({'time': '17:30'}, _only_1900()), 'Cardiff, Wales', '2026-12-11')
+    assert len(card) == 10
+    assert all((f['time'], f['time_estimated'], f['source_start']) == ('23:00', False, '2026-12-11 17:30') for f in card)
+    tba = next(f for f in _cardiff({'time': 'TBA'}, _only_1900()) if f['fighter1'] == 'Tyson Fury')
+    assert (tba['time'], tba['source_start']) == ('23:00', '2026-12-11 TBA')
+
+
+def test_a_time_the_source_gives_as_firm_wins():
+    fury = next(f for f in _cardiff({'time': '22:30', 'time_estimated': False}, _only_1900()) if f['fighter1'] == 'Tyson Fury')
+    assert (fury['time'], fury['time_estimated']) == ('22:30', False) and 'source_start' not in fury
+
+
+def test_a_card_the_source_moves_to_another_day_wins():
+    fury = next(f for f in _cardiff({'date': '2026-12-12'}, _only_1900()) if f['fighter1'] == 'Tyson Fury')
+    assert (fury['date'], fury['time'], fury['time_estimated']) == ('2026-12-12', '19:00', True) and 'source_start' not in fury
+
+
+def test_only_the_card_the_entry_names_keeps_its_checked_time():
+    """Cardiff has a card on the Thursday too, and one day Fury v Joshua may not be on the Friday's."""
+    out = _cardiff({'time': '17:30'}, _only_1900())
+    thursday = _card(out, 'Cardiff, Wales', '2026-12-10')
+    assert thursday and not any(f.get('source_start') for f in thursday)
+    without = _card(_cardiff({'time': '17:30'}, _only_1900(), drop=('Tyson Fury',)), 'Cardiff, Wales', '2026-12-11')
+    assert len(without) == 9 and all(f['time'] == '17:30' and 'source_start' not in f for f in without)
+
+
+def test_an_entry_with_two_starts_on_a_day_never_guesses():
+    """UFC: prelims and main card have their own corrected starts, so a time the entry does not name is left alone."""
+    fights = _ufc_feb()
+    sydney = [f for f in fights if f['event_name'] == SYDNEY]
+    assert sydney
+    for f in sydney:
+        f['time'], f['time_estimated'] = '20:30', True
+    out = fight_store.apply_time_corrections(fights)
+    assert all(f['time'] == '20:30' and 'source_start' not in f for f in out if f['event_name'] == SYDNEY)
 
 
 def test_a_correction_needs_the_whole_match():
