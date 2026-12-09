@@ -39,6 +39,14 @@ def _fixture_day():
         yield
 
 
+@pytest.fixture(autouse=True)
+def _no_cards_kept_by_hand(monkeypatch):
+    """kept_cards.json changes week to week and is no part of the fixtures'
+    day. Tests run without it; test_kept_cards.py uses its own copy."""
+    import fight_store
+    monkeypatch.setattr(fight_store, 'KEPT_CARDS_FILE', os.path.join(FIXTURES, 'no-kept-cards.json'))
+
+
 def fixture_path(name):
     return os.path.join(FIXTURES, name)
 

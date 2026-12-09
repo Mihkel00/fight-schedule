@@ -253,6 +253,97 @@ def apply_time_corrections(fights, corrections=None):
     return fights
 
 
+# ── Cards kept by hand ───────────────────────────────────────────────────────
+# The schedule is what the sources list, and a source can stop listing a card
+# that is still on (MISTAKES.md 2026-12-09: Bivol v Smith, three days out).
+# kept_cards.json, in the repo, holds such a card: what the site should show,
+# who says the card is on ("evidence") and the day that was read ("checked").
+# The source wins: once it lists any bout of the card again, on any date, the
+# entry does nothing. It cannot say a card is cancelled; taking the entry out
+# of the file does, and the card is gone at the next page load.
+KEPT_CARDS_FILE = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'kept_cards.json')
+_KEPT_CARD_FIELDS = ('date', 'time', 'venue', 'location', 'streaming')
+
+
+def load_kept_cards():
+    try:
+        with open(KEPT_CARDS_FILE, 'r', encoding='utf-8') as f:
+            data = json.load(f)
+        return data if isinstance(data, list) else []
+    except FileNotFoundError:
+        return []
+    except Exception as e:
+        logger.error(f"kept_cards.json could not be read: {e}")
+        return []
+
+
+def _pair(f):
+    return tuple(sorted([(f.get('fighter1') or '').strip().lower(), (f.get('fighter2') or '').strip().lower()]))
+
+
+def kept_card_fights(entry):
+    """An entry's bouts with the fields a scraped fight has, marked 'kept'."""
+    out = []
+    for bout in entry.get('fights') or []:
+        f = {'sport': entry.get('sport'), 'time_estimated': bool(entry.get('estimated', False)),
+             'weight_class': '', 'rounds': None, 'is_main_event': False}
+        f.update({k: entry[k] for k in _KEPT_CARD_FIELDS if k in entry})
+        f.update(bout)
+        f['kept'] = True
+        out.append(f)
+    return out
+
+
+def _stored_image(name):
+    try:
+        import image_pipeline   # a read of stored data; imported late, it is not needed to load this module
+        return image_pipeline.image_for(name)
+    except Exception as e:
+        logger.warning(f"no stored image looked up for {name}: {e}")
+        return None
+
+
+def apply_kept_cards(fights, cards=None):
+    """Add the hand-kept cards the sources do not list, and take out a kept
+    fight whose entry is gone or whose card the source lists again. Safe on
+    fresh scraper output and on a cache that already holds kept fights: those
+    are brought up to the file and keep their images."""
+    cards = load_kept_cards() if cards is None else cards
+    if not cards and not any(f.get('kept') for f in fights):
+        return fights
+    listed = {(f.get('sport'), _pair(f)) for f in fights if not f.get('kept')}
+    cutoff = _retention_cutoff_iso()
+    wanted = {}
+    for entry in cards:
+        bouts = kept_card_fights(entry)
+        if any((b.get('sport'), _pair(b)) in listed for b in bouts):
+            continue                                    # the source lists the card: the source wins
+        if all((b.get('date') or '') < cutoff for b in bouts):
+            continue                                    # long over: the results archive has it
+        for b in bouts:
+            wanted[_fight_key(b)] = b
+    out, have = [], set()
+    for f in fights:
+        if f.get('kept'):
+            key = _fight_key(f)
+            if key not in wanted:
+                continue
+            f.update(wanted[key])
+            have.add(key)
+        out.append(f)
+    added = [b for key, b in wanted.items() if key not in have]
+    for b in added:
+        for side in ('fighter1', 'fighter2'):
+            image = _stored_image(b.get(side))
+            if image:
+                b[f'{side}_image'] = image
+        out.append(b)
+    if added:
+        out.sort(key=lambda x: x.get('date') or '9999-12-31')   # stable: a card's bouts stay in their order
+        logger.info(f"Kept cards: {len(added)} fight(s) the sources do not list")
+    return out
+
+
 def is_big_name_fight(fight):
     """Check if fight involves a big-name fighter"""
     model = BigNameFighter()
@@ -416,6 +507,8 @@ def load_cache(max_age_hours=None):
             fights = [f for f in fights if not (_fight_key(f) in _seen or _seen.add(_fight_key(f)))]
             # A cache written before a correction was added still has the source's time
             fights = apply_time_corrections(fights)
+            # ...and one written before a card was kept by hand does not have it
+            fights = apply_kept_cards(fights)
             fights = normalize_ufc_cards(fights)
             fights = apply_time_overrides(fights)
 
