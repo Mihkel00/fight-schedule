@@ -90,12 +90,13 @@ def test_the_october_page_said_estimated_too():
 
 def test_the_shipped_corrections_say_what_they_replace_and_why():
     stamp = re.compile(r'\d{4}-\d{2}-\d{2} \d{2}:\d{2}$')
+    said = re.compile(r'\d{4}-\d{2}-\d{2} (\d{2}:\d{2}|TBA)$')        # the source may have given no time at all
     entries = fight_store.load_time_corrections()
     assert entries, 'time_corrections.json is missing or unreadable'
     for c in entries:
         assert c['sport'] in ('UFC', 'Boxing')
         assert c.get('venue') or c.get('event_name'), c['card']          # a card, never a whole sport
-        assert c['times'] and all(stamp.match(k) and stamp.match(v) for k, v in c['times'].items()), c['card']
+        assert c['times'] and all(said.match(k) and stamp.match(v) for k, v in c['times'].items()), c['card']
         assert all(datetime.datetime.strptime(v, '%Y-%m-%d %H:%M') for v in c['times'].values())
         assert re.match(r'\d{4}-\d{2}-\d{2}$', c['checked']) and len(c['evidence']) > 40, c['card']
 
@@ -130,6 +131,15 @@ def test_three_more_cards_stand_at_the_broadcasters_start():
         assert said[:10] == now[:10]                                      # no address moves with these three
     local = datetime.datetime(2026, 12, 24, 19, 0, tzinfo=datetime.timezone.utc).astimezone(B.ZoneInfo('Asia/Dubai'))
     assert local.strftime('%H:%M') == '23:00'
+
+
+def test_a_card_the_source_gives_no_time_for_can_be_given_one():
+    before = _card(_boxing(), 'Ekatirinburg, Russia', '2026-12-12')
+    assert len(before) == 5 and all(f['time'] == 'TBA' and not f['time_estimated'] for f in before)
+    card = _card(fight_store.apply_time_corrections(_boxing()), 'Ekatirinburg, Russia', '2026-12-12')
+    assert len(card) == 5
+    assert all((f['date'], f['time'], f['time_estimated']) == ('2026-12-12', '19:00', False) for f in card)
+    assert all(f['source_start'] == '2026-12-12 TBA' for f in card)
 
 
 def test_a_card_whose_time_was_not_found_is_left_as_the_source_has_it():
@@ -253,6 +263,9 @@ def test_the_fight_page_shows_a_checked_time_plain_and_an_estimate_marked(data_d
     assert 'data-utc-time="23:00" data-date="2026-12-11" data-estimated="false"' in fury
     haney = c.get('/boxing-event/devin-haney-vs-liam-paro-2026-12-20').get_data(as_text=True)
     assert 'data-utc-time="01:00" data-date="2026-12-20" data-estimated="false"' in haney
+    bivol = c.get('/boxing-event/dmitry-bivol-vs-callum-smith-2026-12-12').get_data(as_text=True)
+    assert 'data-utc-time="19:00" data-date="2026-12-12" data-estimated="false"' in bivol
+    assert 'Start time not announced' not in bivol
     lopez = c.get('/boxing-event/luis-alberto-lopez-vs-angel-garcia-2026-12-13').get_data(as_text=True)
     assert 'data-utc-time="00:00" data-date="2026-12-13" data-estimated="true"' in lopez
     assert 'Estimated' in lopez and 'around 7pm ET' in lopez
