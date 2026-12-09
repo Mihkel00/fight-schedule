@@ -213,15 +213,40 @@ def load_time_corrections():
         return []
 
 
-def _correction_for(fight, corrections):
+def _correction_matches_card(fight, c):
+    keys = [k for k in ('venue', 'event_name') if c.get(k)]
+    return bool(keys) and c.get('sport') == fight.get('sport') and all(fight.get(k) == c[k] for k in keys)
+
+
+def _named_pair(c):
+    """The two fighters an entry's 'card' names ('A vs B'), or None."""
+    parts = re.split(r'\s+vs\.?\s+', c.get('card') or '', maxsplit=1)
+    return tuple(sorted(p.strip().lower() for p in parts)) if len(parts) == 2 and all(parts) else None
+
+
+def _correction_for(fight, corrections, cards_named=()):
+    """(entry, corrected start) for a fight, or (None, None).
+
+    The plain case: the source says exactly what the entry replaces. The other
+    case (MISTAKES.md 2026-12-09, Fury v Joshua): the source has moved its own
+    *estimate* on the same day. A hand-checked time outranks an estimate, so
+    the entry still applies, provided it is the same card (the fight the entry
+    names is on it, same place, same day) and the entry gives that day one
+    start. A time the source does not call an estimate, or another day, and
+    the source wins."""
     said = f"{fight.get('date')} {fight.get('time')}"
     for c in corrections:
-        if c.get('sport') != fight.get('sport') or said not in (c.get('times') or {}):
+        if _correction_matches_card(fight, c) and said in (c.get('times') or {}):
+            return c, c['times'][said]
+    if not (fight.get('time_estimated') or fight.get('time') == 'TBA'):
+        return None, None
+    for i, c in enumerate(corrections):
+        if not _correction_matches_card(fight, c) or (i, fight.get('date')) not in cards_named:
             continue
-        keys = [k for k in ('venue', 'event_name') if c.get(k)]
-        if keys and all(fight.get(k) == c[k] for k in keys):
-            return c
-    return None
+        targets = {v for k, v in (c.get('times') or {}).items() if k[:10] == fight.get('date')}
+        if len(targets) == 1:
+            return c, targets.pop()
+    return None, None
 
 
 def apply_time_corrections(fights, corrections=None):
@@ -234,15 +259,22 @@ def apply_time_corrections(fights, corrections=None):
     corrections = load_time_corrections() if corrections is None else corrections
     if not corrections:
         return fights
+    # (entry, source day) pairs whose named fight is listed at the entry's place on that day
+    cards_named = set()
+    for i, c in enumerate(corrections):
+        pair = _named_pair(c)
+        for f in fights:
+            if pair and _pair(f) == pair and _correction_matches_card(f, c):
+                cards_named.add((i, (f.get('source_start') or f.get('date') or '')[:10]))
     applied = 0
     for fight in fights:
         if fight.get('source_start'):
             continue
-        c = _correction_for(fight, corrections)
+        c, start = _correction_for(fight, corrections, cards_named)
         if not c:
             continue
         said = f"{fight['date']} {fight['time']}"
-        new_date, new_time = c['times'][said].split(' ')
+        new_date, new_time = start.split(' ')
         fight['source_start'] = said
         fight['date'], fight['time'] = new_date, new_time
         if 'estimated' in c:
@@ -341,6 +373,115 @@ def apply_kept_cards(fights, cards=None):
     if added:
         out.sort(key=lambda x: x.get('date') or '9999-12-31')   # stable: a card's bouts stay in their order
         logger.info(f"Kept cards: {len(added)} fight(s) the sources do not list")
+    return out
+
+
+# ── Cards held through fight week ────────────────────────────────────────────
+# boxingschedule.co drops cards that are on: of the main events it stopped
+# listing within a week of their day between 19 Nov and 9 Dec 2026, three
+# (Yabuki v Fajardo, Odiase v Perez, Bivol v Smith) went ahead. So a whole
+# card that leaves the source inside HOLD_DAYS of its day stays on the site
+# until that day, marked 'held'; the scrape report says so. Not held: a bout
+# that leaves a card the source still lists (the source edited the card; the
+# card is known by its event name or by its venue, on its day), and a card
+# whose main-event fighters are listed in another fight (rearranged). A held
+# card stays held bout by bout: taking its main event off by hand leaves the
+# rest. The source cannot say "cancelled"; removed_fights.json can.
+HOLD_DAYS = 7
+
+
+def _placeholder(name):
+    return (name or '').strip().lower() in ('', 'tba', 'tbd', 'tbc', 'opponent tba', 'to be announced')
+
+
+def _card_key(f):
+    """The card a fight is on, as the source dated it: (sport, event or venue, day)."""
+    return (f.get('sport'), f.get('event_name') or f.get('venue') or '', (f.get('source_start') or f.get('date') or '')[:10])
+
+
+def _card_marks(f):
+    """Every way a fight says which card it is on. A card the source renames
+    (a UFC night whose main event falls out) keeps its venue and its day."""
+    day = (f.get('source_start') or f.get('date') or '')[:10]
+    return {(f.get('sport'), k, f[k], day) for k in ('event_name', 'venue') if f.get(k)}
+
+
+def _is_main(f):
+    return bool(f.get('is_main_event')) or f.get('bout_order') == 0
+
+
+def hold_dropped_cards(fights, previous, today=None, sports_ok=None):
+    """fights: a fresh scrape. previous: the schedule as it stood. Returns
+    fights plus the cards the source dropped in fight week (see above)."""
+    today = today or date.today().isoformat()
+    limit = (date.fromisoformat(today) + timedelta(days=HOLD_DAYS)).isoformat()
+    ok = sports_ok or {}
+    listed = {(f.get('sport'), _pair(f)) for f in fights}
+    cards = {m for f in fights for m in _card_marks(f)}
+    names = {(f.get('sport'), n.strip().lower()) for f in fights
+             for n in (f.get('fighter1'), f.get('fighter2')) if not _placeholder(n)}
+    gone = {}
+    for f in previous:
+        if f.get('kept') or ok.get(f.get('sport'), True) is False:
+            continue
+        if not (today < (f.get('date') or '') <= limit) or (f.get('sport'), _pair(f)) in listed:
+            continue
+        gone.setdefault(_card_key(f), []).append(f)
+    held = []
+    for key, bouts in gone.items():
+        if any(_card_marks(b) & cards for b in bouts):
+            continue                                   # the source still lists the card: it edited it
+        main = next((b for b in bouts if _is_main(b)), None)
+        if not main and not all(b.get('held') for b in bouts):
+            continue                                   # undercard bouts alone are not a card
+        if main and any((main.get('sport'), (n or '').strip().lower()) in names
+                        for n in (main.get('fighter1'), main.get('fighter2')) if not _placeholder(n)):
+            continue                                   # its main event is fighting somewhere else
+        for b in bouts:
+            b = dict(b)
+            b['held'] = True
+            b.setdefault('held_since', today)
+            held.append(b)
+    if not held:
+        return fights
+    logger.warning(f"Held {len(held)} fight(s) on {len({_card_key(b) for b in held})} card(s) the source dropped in fight week")
+    return fights + held
+
+
+# ── Fights removed by hand ───────────────────────────────────────────────────
+# A fight that is off while the source still lists it (Garner v Dickens was
+# called off on 30 Nov 2026 and listed until 9 Dec), or that is being held.
+# removed_fights.json, in the repo: the bouts, the day, who says it is off.
+# It names a day, so a fight put back on another day is listed again.
+REMOVED_FIGHTS_FILE = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'removed_fights.json')
+
+
+def load_removed_fights():
+    try:
+        with open(REMOVED_FIGHTS_FILE, 'r', encoding='utf-8') as f:
+            data = json.load(f)
+        return data if isinstance(data, list) else []
+    except FileNotFoundError:
+        return []
+    except Exception as e:
+        logger.error(f"removed_fights.json could not be read: {e}")
+        return []
+
+
+def removed_keys(removed):
+    return {(e.get('sport'), _pair(b), e.get('date')) for e in removed for b in e.get('fights') or []}
+
+
+def apply_removed_fights(fights, removed=None):
+    removed = load_removed_fights() if removed is None else removed
+    keys = removed_keys(removed)
+    if not keys:
+        return fights
+    out = [f for f in fights
+           if not ({(f.get('sport'), _pair(f), f.get('date')),
+                    (f.get('sport'), _pair(f), (f.get('source_start') or '')[:10])} & keys)]
+    if len(out) != len(fights):
+        logger.info(f"Removed by hand: {len(fights) - len(out)} fight(s)")
     return out
 
 
@@ -509,6 +650,7 @@ def load_cache(max_age_hours=None):
             fights = apply_time_corrections(fights)
             # ...and one written before a card was kept by hand does not have it
             fights = apply_kept_cards(fights)
+            fights = apply_removed_fights(fights)
             fights = normalize_ufc_cards(fights)
             fights = apply_time_overrides(fights)
 

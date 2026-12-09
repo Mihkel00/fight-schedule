@@ -47,6 +47,13 @@ def _no_cards_kept_by_hand(monkeypatch):
     monkeypatch.setattr(fight_store, 'KEPT_CARDS_FILE', os.path.join(FIXTURES, 'no-kept-cards.json'))
 
 
+@pytest.fixture(autouse=True)
+def _no_fights_removed_by_hand(monkeypatch):
+    """The same for removed_fights.json; test_hold_and_remove.py writes its own."""
+    import fight_store
+    monkeypatch.setattr(fight_store, 'REMOVED_FIGHTS_FILE', os.path.join(FIXTURES, 'no-removed-fights.json'))
+
+
 def fixture_path(name):
     return os.path.join(FIXTURES, name)
 

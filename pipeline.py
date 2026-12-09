@@ -250,6 +250,16 @@ def _scrape_all_sources():
     _before = len(fights)
     fights = fight_store.apply_kept_cards(fights)
     log(f"Kept by hand: {len(fights) - _before} fights the sources do not list")
+
+    # A whole card the source drops in fight week is held until its day
+    # (fight_store.hold_dropped_cards), and a fight removed by hand
+    # (removed_fights.json) is taken out, held or listed.
+    _before = len(fights)
+    previous_cache = fight_store.load_cache(max_age_hours=24 * 365) or []   # the schedule as it stands
+    fights = fight_store.hold_dropped_cards(fights, previous_cache, sports_ok={'UFC': ufc_ok, 'Boxing': boxing_ok})
+    log(f"Held through fight week: {len(fights) - _before} fights")
+    listed_raw = [f for f in fights if not f.get('held') and not f.get('kept')]   # for the scrape report
+    fights = fight_store.apply_removed_fights(fights)
     
     
     # 5. Fetch images for fights that don't have them yet
@@ -278,7 +288,6 @@ def _scrape_all_sources():
     # hours before UTC midnight (this is how UFC 331 was once lost).
     today = date.today().isoformat()
     cutoff = fight_store._retention_cutoff_iso()
-    previous_cache = fight_store.load_cache(max_age_hours=24 * 365) or []
     fight_store.archive_results(previous_cache)
     seen_pairs = {fight_store._fight_key(f) for f in fights}
     carried_past = 0
@@ -307,6 +316,15 @@ def _scrape_all_sources():
     debug_log.close()
     print("\n✓ Debug comparison saved to: data_sources_comparison.txt\n")
     
+    # What changed since the schedule was last saved, and which hand fixes
+    # still hold (schedule_report.py). It reads; it changes nothing shown.
+    try:
+        import schedule_report
+        schedule_report.record(schedule_report.build(previous_cache, fights, listed_raw=listed_raw,
+                                                     sources_ok={'UFC': ufc_ok, 'Boxing': boxing_ok}))
+    except Exception as e:
+        logger.error(f"schedule report failed: {e}", exc_info=True)
+
     # Apply manual time overrides
     fights = fight_store.apply_time_overrides(fights)
     

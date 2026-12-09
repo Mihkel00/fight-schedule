@@ -25,14 +25,25 @@ drops cards for its own reasons and says nothing, so "not listed" and
 "cancelled" are one signal. And a hand-checked time was tied to one source
 value, with nothing to say when it stopped matching.
 
-**Rule:** A card that is on and that the source does not list is kept by
-hand in `kept_cards.json`, with who says it is on and the day that was
-read. The source wins the moment it lists any bout of the card again. A
-kept card is checked again in fight week: the source cannot report it
-cancelled, only a person can, by taking the entry out. The site does not
-yet say when a card leaves the schedule or when a correction stops
-matching; until it does, the source's page is compared with the site's by
-hand before a big weekend.
+**Rule:** "Not listed" is not "cancelled", so the site does not treat it as
+such in fight week. A whole card that leaves the source within 7 days of its
+date is held on the site until its day (`fight_store.hold_dropped_cards`),
+and the report says so; a bout that leaves a card the source still lists is
+the source editing the card, and goes. Replayed over the 80 saved pages of
+19 November to 9 December, that holds three cards (Yabuki v Fajardo, Odiase
+v Perez, Bivol v Smith: all three on) and lets two go (Lopez v Garcia, off;
+Cuervo v TBA, opponent named). Only a person can say a fight is off:
+`removed_fights.json` takes it down, held or listed, with who says so. A
+card further out that the source drops while it is on is kept by hand in
+`kept_cards.json`, with who says it is on and the day that was read; the
+source wins the moment it lists any bout of it again. A hand-checked time
+outranks the source's estimate, including the next estimate: it yields only
+to a time the source does not call an estimate, or to another day. Every
+scrape writes down what the source changed and which hand fixes still hold
+(`schedule_report.py`): a main event that leaves or moves inside two weeks,
+a card that is being held, and a correction that stops matching, are sent
+to the owner once and shown in the admin. A change the site cannot judge is
+said, not swallowed.
 
 ## 2026-12-09 — The admin's time override asked for a time the site cannot read
 
