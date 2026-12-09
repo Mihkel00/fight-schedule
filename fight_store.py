@@ -137,12 +137,44 @@ def get_fight_key(fight):
     return f"{fight['fighter1']} vs {fight['fighter2']}|{fight['date']}"
 
 
+_CLOCK = re.compile(r'^([01]?\d|2[0-3]):([0-5]\d)$')
+
+
+def clean_override_time(value):
+    """A hand-typed time as the site stores one: 24-hour UTC, 'HH:MM'.
+    '9:05' -> '09:05'. Anything else ('9:00 PM ET', '25:00', '') -> None."""
+    m = _CLOCK.match(str(value or '').strip())
+    return f"{int(m.group(1)):02d}:{m.group(2)}" if m else None
+
+
 def apply_time_overrides(fights):
-    """Apply manual time overrides to fights"""
+    """Apply the admin's time overrides. An override is a time somebody
+    checked, so the fight stops being an estimate. A value that is not a
+    clock time is left out: it would be shown wrong and break the calendar
+    feed (MISTAKES.md 2026-12-09)."""
     overrides = load_time_overrides()
-    
+
     if not overrides:
         return fights
+
+    applied_count = 0
+    for fight in fights:
+        fight_key = get_fight_key(fight)
+        if fight_key in overrides:
+            new_time = clean_override_time(overrides[fight_key])
+            if not new_time:
+                logger.warning(f"Time override ignored, not a 24-hour time: {fight_key} -> {overrides[fight_key]!r}")
+                continue
+            old_time = fight.get('time', 'TBA')
+            fight['time'] = new_time
+            fight['time_estimated'] = False
+            print(f"Time override applied: {fight['fighter1']} vs {fight['fighter2']}: {old_time} → {fight['time']}")
+            applied_count += 1
+
+    if applied_count > 0:
+        print(f"\n✓ Applied {applied_count} manual time override(s)\n")
+
+    return fights
     
     applied_count = 0
     for fight in fights:

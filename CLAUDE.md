@@ -41,7 +41,9 @@ When the owner points out a mistake, or one is discovered, add an entry to
   not on the volume) holds hand-checked times: each entry names a card, the
   source value it replaces (a time, or `TBA` where the source gave none) and
   the evidence, and stops applying when the source changes. The admin's "Time Overrides" (`time_overrides.json`, on the volume)
-  still sets a time per fight and cannot move a date.
+  sets a time per fight, as 24-hour UTC, and marks it checked; it cannot move
+  a date, anything that is not `HH:MM` is refused and ignored, and its list
+  says which overrides match no fight.
 - Tailwind CSS is built locally and committed (`static/css/styles.css`); the
   deploy does not rebuild it. Rebuild with
   `npx tailwindcss -i static/css/input.css -o static/css/styles.css --minify`
