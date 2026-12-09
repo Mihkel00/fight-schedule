@@ -1,0 +1,50 @@
+{#- A fight that is off (cancelled or postponed, confirmed by hand in removed_fights.json): its own address, status
+    200, indexable, with EventCancelled / EventPostponed in the markup (MISTAKES.md 2026-12-09). The composition is
+    the "Not on the card" page's (404.html), with the empty schedule's smaller heading for a long name: the message
+    beside the next big fight, then this week's fights.
+    Rendered by site_pages.fight_off_page; `off` is what it builds. -#}
+{% extends '_base.html' %}
+{% import '_ui.html' as ui %}
+{% set nav_active = off.section[0] %}
+{% block head %}
+<title>{{ off.page_title }}</title>
+<meta name="description" content="{{ off.meta_description }}">
+<meta name="robots" content="index, follow, max-snippet:-1, max-image-preview:large, max-video-preview:-1">
+<link rel="canonical" href="{{ off.canonical_url }}">
+<meta property="og:type" content="website">
+<meta property="og:url" content="{{ off.canonical_url }}">
+<meta property="og:title" content="{{ off.page_title }}">
+<meta property="og:description" content="{{ off.meta_description }}">
+<meta property="og:image" content="https://fightschedule.live/static/og-image.png">
+<meta property="og:site_name" content="FightSchedule">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="{{ off.page_title }}">
+<meta name="twitter:description" content="{{ off.meta_description }}">
+<meta name="twitter:image" content="https://fightschedule.live/static/og-image.png">
+<script type="application/ld+json">{{ ld.breadcrumbs(('Home', '/'), (off.section[2], off.section[1]), (off.name, None))|tojson }}</script>
+<script type="application/ld+json">{{ ld.off_event(off)|tojson }}</script>
+{% endblock %}
+{% block styles %}<link rel="stylesheet" href="/static/css/site-lists.css">{% endblock %}
+{% block body_class %}list nf-page{% endblock %}
+{% block skip %}<a class="skip" href="#off-h">Skip to the message</a>{% endblock %}
+{% block main %}
+{%- set msg %}<h1 class="mc-h nf-h" id="off-h" tabindex="-1">{{ off.name }}</h1><p class="mc-p">{{ off.says }} {{ off.was }}</p>
+{%- if off.others %}<p class="mc-p">Also off: {{ off.others|join(', ') }}.</p>{% endif %}
+{%- if off.goes_on %}<p class="mc-p">The rest of the card goes ahead: <a href="{{ off.goes_on[1] }}">{{ off.goes_on[0] }}</a>.</p>{% endif %}{% endset %}
+{%- set kicker %}<p class="mc-k">{{ off.word }}<span class="sep" aria-hidden="true"> · </span>{{ off.section[0] }}</p>{% endset %}
+{%- if bigs %}
+<section class="mc em" aria-labelledby="off-h">
+  {{ kicker }}
+  <p class="mc-lb" aria-hidden="true">Next big fight</p>
+  <div class="mc-msg">{{ msg }}</div>
+  {{ ui.hero(bigs[0], 'c1', 'Next big fight', 'off_lead', 'lead', true) }}
+</section>
+{%- else %}
+<section class="mc em solo-msg" aria-labelledby="off-h">{{ kicker }}<div class="mc-msg">{{ msg }}</div></section>
+{%- endif %}
+{%- if sch %}
+<div class="wrap">
+{{ ui.schedule(sch, placement='off_list') }}
+</div>
+{%- endif %}
+{% endblock %}

@@ -6,6 +6,39 @@ points out a mistake or one is discovered — before fixing it.
 
 ---
 
+## 2026-12-09 — Search engines were told an estimated start as an exact one, and a cancelled fight as a missing page
+
+**What happened:** Two things the event pages tell search engines were
+checked against Google's own documentation on 9 December, after the owner
+asked whether the day's schedule fixes helped search. (1) The event markup
+(`structured_data.py`) wrote every clock time as an exact `startDate`. The
+site knows which times are estimates (`time_estimated`: every time
+boxingschedule.co gives, and every venue guess) and says "around" on the
+page, but the markup ignored the flag: 26 of the 37 coming boxing main
+events that day were sent as exact, 9 of them as `T00:00:00Z`. (2) A fight
+that is off had no page: taken out of the schedule, its address answered
+404, and every page's markup said `EventScheduled` whatever happened.
+Found by reading, not from a report: there is no Search Console data in
+this repo, and nothing shows a visitor or a ranking was affected.
+
+**Root cause:** The markup was built before the site told estimates from
+checked times, and was not revisited when `time_estimated` arrived. And
+the schedule had one way to say a fight is off: absence. A page that is
+absent cannot say why.
+
+**Rule:** What the markup claims is no more than the page claims. An
+estimated start goes out as the day alone (Google's Event guidelines: "If
+you don't know the hour for the start time, don't specify a granular
+hour"), the day being the US Eastern one the page's title already uses. A
+fight a person has confirmed off (`removed_fights.json`, status
+`cancelled` or `postponed`) keeps its address: the page answers 200, says
+so, and its markup says `EventCancelled` or `EventPostponed` with the date
+and place it had (same guidelines: "keep all values as the same as they
+were before the cancelation, and update the `eventStatus`"). A fight the
+source merely stops listing is still a 404: the site does not know why it
+went. Both guidelines were read on 9 December 2026 at
+developers.google.com/search/docs/appearance/structured-data/event.
+
 ## 2026-12-09 — A card the source stops listing leaves the site, on or off
 
 **What happened:** On the morning of 9 December boxingschedule.co changed its

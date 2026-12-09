@@ -317,6 +317,13 @@ def sitemap():
             pages.append({'loc': url, 'lastmod': versions.get(url, {}).get('lastmod', fight['date']), 'changefreq': 'daily', 'priority': '0.7'})
             seen.add(slug)
 
+    # Fights that are off keep their page until their day, so a search engine
+    # reads "cancelled" there and not a 404 (MISTAKES.md 2026-12-09)
+    for entry, path in site_pages.off_pages():
+        if (entry.get('date') or '') >= today:
+            pages.append({'loc': f"https://fightschedule.live{path}", 'lastmod': entry.get('checked') or today,
+                          'changefreq': 'daily', 'priority': '0.5'})
+
     xml = '<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n'
     for p in pages:
         loc = xml_escape(p['loc'])

@@ -121,9 +121,12 @@ def _removed_states(listed_raw, removed, today):
         pairs = {fight_store._pair(b) for b in e.get('fights') or []}
         there = [f for f in listed_raw if f.get('sport') == e.get('sport') and fight_store._pair(f) in pairs
                  and e.get('date') in (f.get('date'), _said(f)[:10])]
-        state = 'over' if (e.get('date') or '') < today else 'removed' if there else 'not listed anyway'
+        status = fight_store.removed_status(e)
+        # a cancelled or postponed fight keeps its page, so its entry does something whatever the source lists
+        state = ('over' if (e.get('date') or '') < today else status if status != 'removed'
+                 else 'removed' if there else 'not listed anyway')
         out.append({'kind': 'removed fight', 'card': e.get('card'), 'state': state, 'bouts': len(pairs),
-                    'date': e.get('date'), 'checked': e.get('checked')})
+                    'date': e.get('date'), 'checked': e.get('checked'), 'listed': bool(there)})
     return out
 
 

@@ -41,8 +41,8 @@
         <tr>
             <td>{{ x.kind }}</td>
             <td><strong>{{ x.card }}</strong></td>
-            <td class="{{ 'ok' if x.state in ('applied', 'kept', 'held', 'removed') else 'dim' if x.state in ('over', 'card not listed') else 'bad' }}">{{ x.state }}</td>
-            <td class="dim">{% if x.kind == 'correction' %}{{ x.bouts }} bouts{% if x.source_says %}; the source says {{ x.source_says|join(', ') }}, the correction expects {{ x.expects|join(', ') }}{% endif %}{% if x.outlasts %}; holds over the source's newer estimate {{ x.outlasts|join(', ') }}{% endif %}{% elif x.kind == 'kept card' or x.kind == 'removed fight' %}{{ x.bouts }} bouts on {{ x.date }}, checked {{ x.checked }}{% elif x.kind == 'held card' %}{{ x.bouts }} bouts on {{ x.date }}, held since {{ x.since }}{% endif %}</td>
+            <td class="{{ 'ok' if x.state in ('applied', 'kept', 'held', 'removed', 'cancelled', 'postponed') else 'dim' if x.state in ('over', 'card not listed') else 'bad' }}">{{ x.state }}</td>
+            <td class="dim">{% if x.kind == 'correction' %}{{ x.bouts }} bouts{% if x.source_says %}; the source says {{ x.source_says|join(', ') }}, the correction expects {{ x.expects|join(', ') }}{% endif %}{% if x.outlasts %}; holds over the source's newer estimate {{ x.outlasts|join(', ') }}{% endif %}{% elif x.kind == 'kept card' or x.kind == 'removed fight' %}{{ x.bouts }} bouts on {{ x.date }}, checked {{ x.checked }}{% if x.kind == 'removed fight' and x.state in ('cancelled', 'postponed') %}; its page says so{% if x.listed %}; the source still lists it{% endif %}{% endif %}{% elif x.kind == 'held card' %}{{ x.bouts }} bouts on {{ x.date }}, held since {{ x.since }}{% endif %}</td>
         </tr>
         {% else %}
         <tr><td colspan="4" class="dim">None.</td></tr>

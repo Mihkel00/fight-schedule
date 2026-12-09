@@ -312,10 +312,106 @@ def results_page():
     return render_template('results.html', events=events, days=days)
 
 
+# ---------------------------------------------------------------------------
+# A fight that is off keeps its page (MISTAKES.md 2026-12-09). A fight a
+# person has confirmed cancelled or postponed (removed_fights.json) is out of
+# the schedule, and its address answers 200 and says so, with EventCancelled
+# or EventPostponed in the markup. The page is the "Not on the card" page's
+# composition: the message, the next big fight, this week's fights.
+# ---------------------------------------------------------------------------
+_OFF_WORD = {'cancelled': 'Cancelled', 'postponed': 'Postponed'}
+_OFF_SAYS = {'cancelled': 'This fight is off.', 'postponed': 'This fight is postponed. No new date has been given.'}
+
+
+def _ufc_slug(event_name, day):
+    return f"{event_name.lower().replace(' ', '-').replace(':', '').replace(',', '')}-{day}"
+
+
+def _off_paths(entry):
+    """The addresses an entry's fight had, the page's own first. A boxing card
+    is known by any of its bouts, with the names in either order."""
+    day, out = entry.get('date'), []
+    if entry.get('sport') == 'UFC':
+        return [f"/event/{_ufc_slug(entry['event_name'], day)}"] if entry.get('event_name') else []
+    for b in entry.get('fights') or []:
+        a, c = formatting._to_slug(b['fighter1']), formatting._to_slug(b['fighter2'])
+        out += [f"/boxing-event/{a}-vs-{c}-{day}", f"/boxing-event/{c}-vs-{a}-{day}"]
+    return out
+
+
+def off_pages():
+    """[(entry, its page's path)] for every fight that is off and keeps its page."""
+    return [(e, paths[0]) for e in fight_store.off_entries() for paths in [_off_paths(e)] if paths]
+
+
+def _off_entry(path):
+    """(entry, the page's path) when `path` is an address of a fight that is off."""
+    for entry in fight_store.off_entries():
+        paths = _off_paths(entry)
+        if path in paths:
+            return entry, paths[0]
+    return None
+
+
+def _card_goes_on(entry):
+    """(name, path) of the card this fight was on, if the schedule still has it."""
+    if entry.get('sport') != 'Boxing' or not entry.get('venue'):
+        return None
+    card = [f for f in fight_store.upcoming_only(pipeline.fetch_fights())
+            if f.get('sport') == 'Boxing' and f.get('venue') == entry['venue'] and f.get('date') == entry.get('date')]
+    if not card:
+        return None
+    main = next((f for f in card if f.get('is_main_event')), card[0])
+    slug = f"{formatting._to_slug(main['fighter1'])}-vs-{formatting._to_slug(main['fighter2'])}-{main['date']}"
+    return f"{main['fighter1']} vs {main['fighter2']}", f"/boxing-event/{slug}"
+
+
+def fight_off_page(entry, path):
+    status = fight_store.removed_status(entry)
+    sport = entry.get('sport')
+    bouts = entry['fights']
+    main = bouts[0]
+    name = entry['event_name'] if sport == 'UFC' and entry.get('event_name') else f"{main['fighter1']} vs {main['fighter2']}"
+    day = design.us_day({'date': entry.get('date'), 'time': entry.get('time')})
+    when = seo._long_date(day.isoformat() if day else entry.get('date'))
+    place = seo._place_text(entry.get('venue'), entry.get('location'))
+    was = f"It was set for {when}{' in ' + place if place else ''}"
+    was += '' if was.endswith('.') else '.'            # "Kissimmee, Fla." ends its own sentence
+    word = _OFF_WORD[status]
+    off = {
+        'status': status, 'word': word, 'says': _OFF_SAYS[status], 'was': was, 'name': name, 'sport': sport,
+        'fighter1': main['fighter1'], 'fighter2': main['fighter2'],
+        'date': entry.get('date'), 'time': entry.get('time'), 'estimated': bool(entry.get('estimated', True)),
+        'venue': entry.get('venue'), 'location': entry.get('location'),
+        'others': [f"{b['fighter1']} vs {b['fighter2']}" for b in bouts[1:]] if sport == 'Boxing' else [],
+        'goes_on': _card_goes_on(entry),
+        'section': ('UFC', '/ufc', 'UFC Schedule') if sport == 'UFC' else ('Boxing', '/boxing', 'Boxing Schedule'),
+        'page_title': seo._fit_title(f"{name}: {word} ({when})", f"{name}: {word}", name),
+        'meta_description': f"{name} is {'off' if status == 'cancelled' else 'postponed, with no new date yet'}. {was}",
+        'canonical_url': f"https://fightschedule.live{path}",
+    }
+    bigs, sch = _not_found_parts()
+    return render_template('fight_off.html', off=off, bigs=bigs, sch=sch)
+
+
+def _off_or_none():
+    """The page of a fight that is off, a redirect to it from its other addresses, or None."""
+    found = _off_entry(request.path)
+    if not found:
+        return None
+    entry, path = found
+    if request.path != path:
+        return redirect(path, code=301)
+    return fight_off_page(entry, path)
+
+
 @app.route('/event/<event_slug>')
 def event_detail(event_slug):
     """Show detailed page for a specific event with full card"""
     logger.info(f"--> Event detail accessed: {event_slug}")
+    off = _off_or_none()
+    if off is not None:
+        return off
     fights = pipeline.fights_for_pages()
     
     # Extract date from slug (last 10 chars: YYYY-MM-DD)
@@ -484,6 +580,9 @@ def event_detail(event_slug):
 def boxing_event_detail(event_slug):
     """Show boxing event details using fighter names in URL"""
     logger.info(f"Boxing event accessed: {event_slug}")
+    off = _off_or_none()
+    if off is not None:
+        return off
     
     all_fights = pipeline.fights_for_pages()
     boxing_fights = [f for f in all_fights if f.get('sport') == 'Boxing']
