@@ -111,6 +111,16 @@ def test_fury_v_joshua_is_the_netflix_main_card():
     assert other and all(f['time'] == '19:00' and f['time_estimated'] and 'source_start' not in f for f in other)
 
 
+def test_fury_v_joshua_stays_the_main_card_now_the_source_gives_the_early_prelims():
+    # On 9 December the source moved its estimate from 7 pm to 5.30 pm UK, the first bout of the day.
+    bout = {'sport': 'Boxing', 'fighter1': 'Tyson Fury', 'fighter2': 'Anthony Joshua', 'venue': 'Cardiff, Wales',
+            'date': '2026-12-11', 'time': '17:30', 'time_estimated': True}
+    night_before = dict(bout, fighter1='Jeamie Tshikeva', fighter2='Justis Huni', date='2026-12-10', time='19:00')
+    fury, huni = fight_store.apply_time_corrections([dict(bout), night_before])
+    assert (fury['date'], fury['time'], fury['time_estimated'], fury['source_start']) == ('2026-12-11', '23:00', False, '2026-12-11 17:30')
+    assert huni['time'] == '19:00' and 'source_start' not in huni
+
+
 def test_lara_v_tszyu_is_sunday_noon_on_the_gold_coast():
     card = _card(fight_store.apply_time_corrections(_boxing()), 'Gold Coast, Australia', '2026-12-12')
     assert len(card) == 6
