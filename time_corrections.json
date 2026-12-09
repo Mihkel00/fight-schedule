@@ -1,0 +1,36 @@
+[
+  {
+    "card": "Tyson Fury vs Anthony Joshua",
+    "sport": "Boxing",
+    "venue": "Cardiff, Wales",
+    "times": {"2026-12-11 19:00": "2026-12-11 23:00"},
+    "estimated": false,
+    "checked": "2026-12-09",
+    "evidence": "ESPN (9 Dec) and Sky Sports (8 Dec): early prelims 5.30pm GMT, prelims 8pm, main card on Netflix 11pm GMT, ring walks 1am Saturday. This is the main card. The source's 7pm is its template estimate."
+  },
+  {
+    "card": "Erislandy Lara vs Tim Tszyu",
+    "sport": "Boxing",
+    "venue": "Gold Coast, Australia",
+    "times": {"2026-12-12 10:00": "2026-12-13 02:00"},
+    "estimated": false,
+    "checked": "2026-12-09",
+    "evidence": "FightNews fight-week schedule (7 Dec): Sunday 13 December, prelims 10am local, main card and pay-per-view noon local (Queensland, UTC+10). Fox Sports Australia: 1pm AEDT. Premier Boxing Champions gives 7.30pm ET Saturday for the start of DAZN's stream. This is the main card. The source gives no time; Saturday 10:00 UTC was this site's venue guess."
+  },
+  {
+    "card": "UFC Fight Night: Salkilld vs. Saint Denis",
+    "sport": "UFC",
+    "event_name": "UFC Fight Night: Salkilld vs. Saint Denis",
+    "times": {"2027-02-06 22:00": "2027-02-07 01:00", "2027-02-06 19:00": "2027-02-06 22:00"},
+    "checked": "2026-12-09",
+    "evidence": "ufc.com/event/ufc-fight-night-february-06-2027 (8 Dec): main card Sat Feb 6 8:00 PM EST, prelims 5:00 PM EST. ESPN's feed has both three hours early."
+  },
+  {
+    "card": "UFC Fight Night: Pyfer vs. Nickal",
+    "sport": "UFC",
+    "event_name": "UFC Fight Night: Pyfer vs. Nickal",
+    "times": {"2027-02-13 22:00": "2027-02-14 01:00", "2027-02-13 20:00": "2027-02-13 22:00"},
+    "checked": "2026-12-09",
+    "evidence": "ufc.com/event/ufc-fight-night-february-13-2027 (9 Dec): main card Sat Feb 13 8:00 PM EST, prelims 5:00 PM EST. ESPN's feed has the main card three hours early and the prelims two."
+  }
+]

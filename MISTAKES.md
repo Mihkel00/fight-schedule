@@ -6,6 +6,35 @@ points out a mistake or one is discovered — before fixing it.
 
 ---
 
+## 2026-12-09 — The source's estimated start times were shown as firm, and nothing checked a time
+
+**What happened:** boxingschedule.co labels every start time "Estimated event
+start" and fills it from a template (7 pm ET for a US card, 7 pm UK for a UK
+one). The site showed those as firm times. Fury v Joshua (11 Dec) stood at
+19:00 UTC; the main card is 23:00 and the ring walks 01:00. Lara v Tszyu had
+no time at the source, and the venue guess put it on Saturday evening on the
+Gold Coast; it is Sunday at noon there, 16 hours later. Of six cards checked
+against the broadcaster or promoter, all six were off, by 1 to 16 hours. Two
+UFC cards (Sydney 6 Feb, Cleveland 13 Feb) were three hours early because
+ESPN's feed is. Found on 2026-12-09 when the owner asked for the times to be
+checked against two other data sources.
+
+**Root cause:** The parser took the clock time from the card and dropped the
+word in front of it. "Estimated" has been on the page since at least the
+2 October fixture, and the 2026-09-29 comment in the parser quotes the label
+and then sets `time_estimated = False`. A time was treated as one value when
+the source gives two: the time and how sure it is. And no time, from either
+source, was ever compared with the broadcaster's, so a template and a stale
+feed both looked like data.
+
+**Rule:** A value is read together with the source's own qualifier
+("estimated", "approx.", "TBC") and the qualifier is kept and shown. Before a
+big card, its time is checked against the broadcaster or promoter. A
+hand-checked time goes in `time_corrections.json` with the source value it
+replaces and where the right one came from, so it stops applying when the
+source changes and can be read by the next person. A venue guess is never
+better than "estimated", and can be a day out.
+
 ## 2026-12-08 — Amateur, boxing and kickboxing records were shown as the fighter's record
 
 **What happened:** Ignacio Bahamondes (18-7 in MMA) was shown as 35-0-1, his

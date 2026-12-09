@@ -316,22 +316,12 @@ def _parse_cards(soup):
                 if bc and 'unconfirmed' not in bc.lower():
                     streaming = bc
 
-            # Start time: "7:00 pm ET / 12:00 am UK (Sun, Sep 13) · Estimated event start time"
-            fight_date, fight_time, time_estimated = event_date, None, False
+            # Start time: "7:00 pm ET / 12:00 am UK (Sun, Sep 13) · Estimated event start time".
+            # The UTC date is stored beside the UTC time so client-side timezone
+            # conversion (date + 'T' + time + 'Z') is exact, same as the UFC scraper.
             t_el = card.select_one('.rs-time')
-            t_text = t_el.get_text(' ', strip=True) if t_el else ''
-            m = re.search(r'(\d{1,2}:\d{2})\s*([ap]m)\s*ET', t_text, re.IGNORECASE)
-            if m:
-                local = datetime.strptime(f"{m.group(1)} {m.group(2).upper()}", '%I:%M %p')
-                et_dt = datetime(date_obj.year, date_obj.month, date_obj.day, local.hour, local.minute, tzinfo=ET_ZONE)
-                utc_dt = et_dt.astimezone(UTC_ZONE)
-                # Store the UTC date alongside the UTC time so client-side timezone
-                # conversion (date + 'T' + time + 'Z') is exact, same as the UFC scraper.
-                fight_date, fight_time = utc_dt.strftime('%Y-%m-%d'), utc_dt.strftime('%H:%M')
-            else:
-                est, was_est = estimate_time_from_venue(venue)
-                if est:
-                    fight_time, time_estimated = est, True
+            fight_date, fight_time, time_estimated = _card_time(t_el.get_text(' ', strip=True) if t_el else '',
+                                                                date_obj, venue)
 
             bouts = []
             h3 = card.find('h3')
@@ -370,14 +360,27 @@ def _parse_cards(soup):
     return fights
 
 
+_ET_TIME = re.compile(r'(\d{1,2}:\d{2})\s*([ap]\.?m\.?)\s*(?:ET|EST|EDT)\b', re.IGNORECASE)
+# The source says how sure it is of a start time, in the label beside it:
+# "Estimated event start 2:00 pm ET" (rsd layout, label first) or
+# "7:00 pm ET / 12:00 am UK · Estimated event start time" (rs-card, label after).
+# "Estimated ring walks", which follows the start time on the same card, is
+# about another time and must not count.
+_START_IS_ESTIMATE = re.compile(r'\b(?:estimated|approx\.?|approximate|expected)\s+(?:event\s+)?start', re.IGNORECASE)
+
+
 def _card_time(card_text, date_obj, venue):
-    """(date, time, estimated) from an ET time anywhere in a card's text, else a venue estimate."""
-    m = re.search(r'(\d{1,2}:\d{2})\s*([ap]\.?m\.?)\s*(?:ET|EST|EDT)\b', card_text, re.IGNORECASE)
+    """(date, time, estimated) from the first ET time in a card's text, else a
+    venue guess. estimated is True when the source labels the time an estimate
+    (it does for every time it gives, 2026-12) and always for a venue guess."""
+    m = _ET_TIME.search(card_text)
     if m:
         local = datetime.strptime(f"{m.group(1)} {m.group(2).replace('.', '').upper()}", '%I:%M %p')
         et_dt = datetime(date_obj.year, date_obj.month, date_obj.day, local.hour, local.minute, tzinfo=ET_ZONE)
         utc_dt = et_dt.astimezone(UTC_ZONE)
-        return utc_dt.strftime('%Y-%m-%d'), utc_dt.strftime('%H:%M'), False
+        estimated = bool(_START_IS_ESTIMATE.search(card_text[max(0, m.start() - 40):m.start()])
+                         or _START_IS_ESTIMATE.search(card_text[m.end():m.end() + 60]))
+        return utc_dt.strftime('%Y-%m-%d'), utc_dt.strftime('%H:%M'), estimated
     est, _ = estimate_time_from_venue(venue)
     return date_obj.strftime('%Y-%m-%d'), est, bool(est)
 

@@ -158,6 +158,7 @@ def _scrape_all_sources():
     # 1. Scrape BoxingSchedule.co for boxing
     log("--- BOXINGSCHEDULE.CO ---")
     boxingschedule_fights, boxing_status, boxing_run = _run_source('Boxing', scrape_boxing_events, log)
+    boxingschedule_fights = fight_store.apply_time_corrections(boxingschedule_fights)   # hand-checked start times
     log(f"BoxingSchedule.co found: {len(boxingschedule_fights)} fights\n")
     for fight in boxingschedule_fights[:5]:
         log(f"  • {fight['fighter1']} vs {fight['fighter2']} - {fight['date']} {'[MAIN]' if fight.get('is_main_event') else ''}")
@@ -168,6 +169,7 @@ def _scrape_all_sources():
     # 2. Scrape MMA Fighting for UFC schedule
     log("\n--- ESPN UFC ---")
     mma_fighting_ufc, ufc_status, ufc_run = _run_source('UFC', scrape_ufc_events, log)
+    mma_fighting_ufc = fight_store.apply_time_corrections(mma_fighting_ufc)
     log(f"ESPN UFC found: {len(mma_fighting_ufc)} fights\n")
     for fight in mma_fighting_ufc[:5]:
         log(f"  • {fight['fighter1']} vs {fight['fighter2']} - {fight['date']} - {fight['venue']}")
