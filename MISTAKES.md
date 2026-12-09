@@ -6,6 +6,26 @@ points out a mistake or one is discovered — before fixing it.
 
 ---
 
+## 2026-12-09 — The admin's fallback password is written in a public repository
+
+**What happened:** `admin_setup_simple.py` takes the admin password from
+`ADMIN_PASSWORD_HASH` or `ADMIN_PASSWORD` and, when neither is set, falls
+back to a password written in the file. The repository is public. If the
+host's variables are ever missing (a new service, a renamed variable, a
+restore), the admin opens to anyone who has read the source, and nothing
+says so. Found on 2026-12-09 while reading the admin's code for another
+fix. Whether production has a variable set was not checked: that needs the
+host's settings, or a login attempt nobody asked for.
+
+**Root cause:** A default that makes local set-up easy was left in code
+that also runs in production, so "not configured" and "configured" look the
+same from outside. A secret's fallback is a secret too, and it was in git.
+
+**Rule:** No secret has a default in code. A missing password closes the
+door and says why in the log and on the login page. The old fallback is
+public for good (it is in the history), so it must never be the value set
+on the host.
+
 ## 2026-12-09 — A card the source stops listing leaves the site, on or off
 
 **What happened:** On the morning of 9 December boxingschedule.co changed its

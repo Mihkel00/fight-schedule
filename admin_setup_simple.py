@@ -28,15 +28,23 @@ logger = logging.getLogger('fight_schedule')
 # SECURITY CONFIGURATION
 # ============================================================================
 
-# Password: hash on startup so the plaintext is never compared directly.
-# Set ADMIN_PASSWORD_HASH env var for production (generate with:
+# Password: set ADMIN_PASSWORD_HASH on the host (generate with:
 #   python -c "from werkzeug.security import generate_password_hash; print(generate_password_hash('your-password'))"
-# Or set ADMIN_PASSWORD and it will be hashed at startup.
-_raw_password = os.environ.get('ADMIN_PASSWORD', 'fightschedule2025')
-ADMIN_PASSWORD_HASH = os.environ.get(
-    'ADMIN_PASSWORD_HASH',
-    generate_password_hash(_raw_password)
-)
+# or set ADMIN_PASSWORD and it is hashed at startup.
+def _admin_password_hash(env=None):
+    """The hash the login checks, or None when no password is set: the login
+    is then closed to everyone. There is no fallback. This repository is
+    public, so a password written here is no password (MISTAKES.md 2026-12-09)."""
+    env = os.environ if env is None else env
+    if env.get('ADMIN_PASSWORD_HASH'):
+        return env['ADMIN_PASSWORD_HASH']
+    raw = env.get('ADMIN_PASSWORD')
+    return generate_password_hash(raw) if raw else None
+
+
+ADMIN_PASSWORD_HASH = _admin_password_hash()
+if not ADMIN_PASSWORD_HASH:
+    logger.error("No admin password is set (ADMIN_PASSWORD_HASH or ADMIN_PASSWORD): the admin login is closed")
 
 # Rate limiter (initialized in setup_admin)
 limiter = None
@@ -87,6 +95,10 @@ class ProtectedAdminIndexView(AdminIndexView):
         if request.method == 'POST':
             # Rate limiting is applied via decorator in setup_admin
             password = request.form.get('password', '')
+            if not ADMIN_PASSWORD_HASH:
+                logger.error("Admin login refused: no admin password is set on the server")
+                return self.render('admin/login.html', error='No admin password is set on the server, so nobody can '
+                                   'log in. Set ADMIN_PASSWORD_HASH (or ADMIN_PASSWORD) on the host and restart.')
             if check_password_hash(ADMIN_PASSWORD_HASH, password):
                 session['admin_authenticated'] = True
                 session.permanent = True
