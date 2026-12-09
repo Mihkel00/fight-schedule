@@ -45,6 +45,15 @@
     "evidence": "Most Valuable Promotions' release (8 Dec, mostvaluablepromotions.com): the main card begins 2pm ET, 7pm GMT, 11pm in Dubai on Thursday 24 December. The time of the main event is not announced. This is the main card. The source gives no time; 17:00 UTC was this site's venue guess."
   },
   {
+    "card": "Dmitry Bivol vs Callum Smith",
+    "sport": "Boxing",
+    "venue": "Ekatirinburg, Russia",
+    "times": {"2026-12-12 TBA": "2026-12-12 19:00"},
+    "estimated": false,
+    "checked": "2026-12-09",
+    "evidence": "DAZN (7 Dec): coverage is set to begin at 7pm in the UK, with Bivol and Smith making their ring walks at 7.30pm, timings subject to change. Bad Left Hook, reading DAZN's listing: 2pm ET, one stream with the Monte Carlo card. This is the start of DAZN's coverage. When the undercard starts is not established: Forbes and box.live give 9am ET, DAZN Spain's table 5pm Spanish time, Max Boxing 5pm UK. The source gives no time and this site has no venue guess for Russia, so the card stood as not announced."
+  },
+  {
     "card": "UFC Fight Night: Salkilld vs. Saint Denis",
     "sport": "UFC",
     "event_name": "UFC Fight Night: Salkilld vs. Saint Denis",

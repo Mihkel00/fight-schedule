@@ -39,8 +39,8 @@ When the owner points out a mistake, or one is discovered, add an entry to
 - Start times: boxingschedule.co calls every time it gives an estimate, and the
   site shows it as one (`time_estimated`). `time_corrections.json` (in the repo,
   not on the volume) holds hand-checked times: each entry names a card, the
-  source value it replaces and the evidence, and stops applying when the source
-  changes. The admin's "Time Overrides" (`time_overrides.json`, on the volume)
+  source value it replaces (a time, or `TBA` where the source gave none) and
+  the evidence, and stops applying when the source changes. The admin's "Time Overrides" (`time_overrides.json`, on the volume)
   still sets a time per fight and cannot move a date.
 - Tailwind CSS is built locally and committed (`static/css/styles.css`); the
   deploy does not rebuild it. Rebuild with
