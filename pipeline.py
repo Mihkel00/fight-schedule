@@ -243,6 +243,13 @@ def _scrape_all_sources():
 
     log(f"\n[OK] Validation: UFC={ufc_count} ({'ok' if ufc_ok else 'FAILED'}), "
         f"Boxing={boxing_count} ({'ok' if boxing_ok else 'FAILED'}), Total={len(fights)}\n")
+
+    # Cards kept by hand: on, and not listed by the source (kept_cards.json).
+    # After the checks above, so they never count toward a scraper's health
+    # or its last good run, and before the images, so they get theirs.
+    _before = len(fights)
+    fights = fight_store.apply_kept_cards(fights)
+    log(f"Kept by hand: {len(fights) - _before} fights the sources do not list")
     
     
     # 5. Fetch images for fights that don't have them yet

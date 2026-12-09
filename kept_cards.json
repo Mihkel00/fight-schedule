@@ -1,0 +1,21 @@
+[
+  {
+    "card": "Dmitry Bivol vs Callum Smith",
+    "sport": "Boxing",
+    "date": "2026-12-12",
+    "time": "19:00",
+    "estimated": false,
+    "venue": "Ekaterinburg, Russia",
+    "location": "Ekaterinburg, Russia",
+    "streaming": "DAZN",
+    "checked": "2026-12-09",
+    "evidence": "boxingschedule.co listed this card until 9 Dec and then dropped it with no note. It is on: DAZN (7 Dec) has it on Saturday 12 December at the UMMC Arena in Ekaterinburg, the whole card live, coverage from 7pm in the UK. The Independent's fight card (9 Dec, 'subject to change') lists all five bouts kept here, and two more that this site never had: Ruslan Nikitin vs Dmitry Gulevsky, and Almaz Orozbekov vs an opponent to be announced. The time is the start of DAZN's coverage, as in time_corrections.json. The source spelt the city Ekatirinburg.",
+    "fights": [
+      {"fighter1": "Dmitry Bivol", "fighter2": "Callum Smith", "is_main_event": true, "rounds": "12", "weight_class": "Title Light Heavyweight"},
+      {"fighter1": "Albert Ramirez", "fighter2": "Sharabutdin Ataev"},
+      {"fighter1": "Bakhram Murtazaliev", "fighter2": "Johan Gonzalez"},
+      {"fighter1": "Vadim Tukov", "fighter2": "Lucas Bastida"},
+      {"fighter1": "Denis Savitsky", "fighter2": "Keivan Safari"}
+    ]
+  }
+]

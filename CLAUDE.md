@@ -44,6 +44,13 @@ When the owner points out a mistake, or one is discovered, add an entry to
   sets a time per fight, as 24-hour UTC, and marks it checked; it cannot move
   a date, anything that is not `HH:MM` is refused and ignored, and its list
   says which overrides match no fight.
+- Cards kept by hand: `kept_cards.json` (in the repo) holds a card that is on
+  and that the source has stopped listing, with who says it is on and the day
+  that was read. `fight_store.apply_kept_cards` adds it after the scrapers'
+  checks (it never counts toward a scraper's health) and on every cache load.
+  The source wins as soon as it lists any bout of the card again. The source
+  cannot report a kept card cancelled: taking the entry out of the file does,
+  so a kept card is checked again in fight week.
 - Tailwind CSS is built locally and committed (`static/css/styles.css`); the
   deploy does not rebuild it. Rebuild with
   `npx tailwindcss -i static/css/input.css -o static/css/styles.css --minify`
