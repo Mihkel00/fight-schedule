@@ -3,10 +3,10 @@
     "card": "Tyson Fury vs Anthony Joshua",
     "sport": "Boxing",
     "venue": "Cardiff, Wales",
-    "times": {"2026-12-11 19:00": "2026-12-11 23:00"},
+    "times": {"2026-12-11 19:00": "2026-12-11 23:00", "2026-12-11 17:30": "2026-12-11 23:00"},
     "estimated": false,
     "checked": "2026-12-09",
-    "evidence": "ESPN (9 Dec) and Sky Sports (8 Dec): early prelims 5.30pm GMT, prelims 8pm, main card on Netflix 11pm GMT, ring walks 1am Saturday. This is the main card. The source's 7pm is its template estimate."
+    "evidence": "ESPN (9 Dec) and Sky Sports (8 Dec): early prelims 5.30pm GMT, prelims 8pm, main card on Netflix 11pm GMT, ring walks 1am Saturday. This is the main card. The source's 7pm was its template estimate; on 9 Dec it changed to 12.30pm ET (5.30pm GMT), still marked estimated, which is the early prelims' start. Both are replaced."
   },
   {
     "card": "Erislandy Lara vs Tim Tszyu",
