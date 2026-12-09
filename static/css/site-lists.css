@@ -52,3 +52,5 @@
   .pv-s p, .pv-s ul { max-width: 32em; }
 }
 @media (hover: hover) and (pointer: fine) { .pv-toc a:hover { color: var(--t1); } }
+/* a link in a message card's text (the page of a fight that is off: "The rest of the card goes ahead: ...") */
+.mc-p a { color: var(--t1); text-decoration: underline; text-decoration-color: var(--t3); text-underline-offset: 3px; }

@@ -23,9 +23,10 @@ BIVOL = '/boxing-event/dmitry-bivol-vs-callum-smith-2026-12-12'
 CARD = {('Dmitry Bivol', 'Callum Smith'), ('Albert Ramirez', 'Sharabutdin Ataev'),
         ('Bakhram Murtazaliev', 'Johan Gonzalez'), ('Vadim Tukov', 'Lucas Bastida'),
         ('Denis Savitsky', 'Keivan Safari')}
-GARNER = {'card': 'Ryan Garner vs James Dickens', 'sport': 'Boxing', 'date': '2027-01-09', 'checked': '2026-12-09',
-          'evidence': 'Queensberry (30 Nov): the 9 January show is postponed after Garner was injured in camp; no new date. '
-                      'The source still listed it nine days later.',
+GARNER = {'card': 'Ryan Garner vs James Dickens', 'sport': 'Boxing', 'status': 'postponed', 'date': '2027-01-09',
+          'checked': '2026-12-09',
+          'evidence': 'BBC Sport (30 Nov 2026): postponed after Garner suffered an injury; the promoter, Queensberry, '
+                      'will give updates in due course. The source still listed it nine days later.',
           'fights': [{'fighter1': 'James “Jazza” Dickens', 'fighter2': 'Ryan Garner'}]}
 
 
@@ -152,6 +153,7 @@ def test_every_removed_fight_says_who_says_it_is_off():
     assert isinstance(shipped, list)
     for e in shipped + [GARNER]:
         assert e['sport'] in ('Boxing', 'UFC') and e['card'] and len(e['evidence']) > 80
+        assert e.get('status', 'cancelled') in fight_store.REMOVED_STATUSES
         datetime.date.fromisoformat(e['date'])
         datetime.date.fromisoformat(e['checked'])
         assert e['fights'] and all(b['fighter1'] and b['fighter2'] for b in e['fights'])
@@ -210,12 +212,15 @@ def test_the_report_says_the_card_is_held_and_what_to_do_if_it_is_off():
 def test_the_report_says_when_a_removal_no_longer_does_anything():
     page = _page(EARLIER)
     r = R.build(page, fight_store.apply_removed_fights(page, [GARNER]), today=DAY, kept=[], overrides={}, removed=[GARNER], listed_raw=page)
-    assert [(x['card'], x['state']) for x in r['fixes'] if x['kind'] == 'removed fight'] == [('Ryan Garner vs James Dickens', 'removed')]
+    assert [(x['card'], x['state']) for x in r['fixes'] if x['kind'] == 'removed fight'] == [('Ryan Garner vs James Dickens', 'postponed')]
     assert not any('Garner' in x['text'] for x in r['look'])
-    later = _page(LATER)                                                       # the source has dropped it too
-    r = R.build(later, later, today=DAY, kept=[], overrides={}, removed=[GARNER], listed_raw=later)
+    never = dict(GARNER, status='removed')                                     # a listing that was never a fight: no page,
+    later = _page(LATER)                                                       # so once the source drops it the entry is idle
+    r = R.build(later, later, today=DAY, kept=[], overrides={}, removed=[never], listed_raw=later)
     assert ('Ryan Garner vs James Dickens (2027-01-09): the source no longer lists it, so the removal does nothing '
             'and can go.') in ' | '.join(x['text'] for x in r['look'])
+    r = R.build(later, later, today=DAY, kept=[], overrides={}, removed=[GARNER], listed_raw=later)
+    assert not any('can go' in x['text'] for x in r['look'])                   # postponed: the entry keeps its page
     r = R.build(later, later, today='2027-01-10', kept=[], overrides={}, removed=[GARNER], listed_raw=later)
     assert [x['state'] for x in r['fixes'] if x['kind'] == 'removed fight'] == ['over']
 
@@ -251,11 +256,14 @@ def test_scrape_by_scrape_the_card_is_held_shown_reported_and_then_taken_down(da
         assert CARD <= _names(today) and c.get(BIVOL).status_code == 200
 
     bivol = {'card': 'Dmitry Bivol vs Callum Smith', 'sport': 'Boxing', 'date': '2026-12-12', 'checked': '2026-12-10',
-             'evidence': 'x' * 90, 'fights': [{'fighter1': a, 'fighter2': b} for a, b in CARD]}
+             'evidence': 'x' * 90,
+             'fights': [{'fighter1': a, 'fighter2': b} for a, b in sorted(CARD, key=lambda p: p[0] != 'Dmitry Bivol')]}
     _removed(monkeypatch, tmp_path, [bivol])                                 # it is off: taken down by hand
-    assert c.get(BIVOL).status_code == 404                                   # at once, from the stored schedule
+    assert not CARD & _names(fight_store.load_cache())                       # at once, from the stored schedule
     out = A._scrape_all_sources()
-    assert not CARD & _names(out) and len(out) == 173 and c.get(BIVOL).status_code == 404
+    assert not CARD & _names(out) and len(out) == 173 and b'Bivol' not in c.get('/boxing').data
+    # its address stays and says so (tests/test_fight_off.py); the entry names no place, which the page can do without
+    assert b'This fight is off.' in c.get(BIVOL).data
 
 
 def test_a_fight_the_source_still_lists_is_taken_down_and_stays_down(data_dir, monkeypatch, tmp_path):
@@ -270,5 +278,5 @@ def test_a_fight_the_source_still_lists_is_taken_down_and_stays_down(data_dir, m
     out = A._scrape_all_sources()
     assert len(out) == 58 and not any(f['fighter1'] == 'Ryan Garner' for f in out)
     fix = next(x for x in R.load()['latest']['fixes'] if x['kind'] == 'removed fight')
-    assert (fix['card'], fix['state']) == ('Ryan Garner vs James Dickens', 'removed')
+    assert (fix['card'], fix['state'], fix['listed']) == ('Ryan Garner vs James Dickens', 'postponed', True)
     assert b'Garner' not in c.get('/boxing').data

@@ -62,11 +62,28 @@ When the owner points out a mistake, or one is discovered, add an entry to
   and anything from a sport whose scrape failed. The source listing it again
   releases it. Boxing cards are told apart by city and day, so of two cards
   in one city on one day, one dropped is not held.
-- Fights removed by hand: `removed_fights.json` (in the repo) takes a fight
-  down that is off, whether the source still lists it or the site is holding
-  it: the bouts, the day, who says so. It names a day, so a fight put back
-  on another date shows again. Applied in the scrape and on every cache
-  load. A held card goes bout by bout: list every bout to take it all down.
+- Fights that are off: `removed_fights.json` (in the repo) takes a fight
+  out of the schedule, whether the source still lists it or the site is
+  holding it: the bouts, the day the site showed, who says so, and a
+  `status`. `cancelled` (the default) and `postponed` keep the fight's
+  address: it answers 200, says so in the "Not on the card" page's
+  composition (`templates/fight_off.html`, `site_pages.fight_off_page`),
+  carries `EventCancelled` or `EventPostponed` in its markup, and is in the
+  sitemap until its day; it is served as long as a result is kept. Such an
+  entry also gives `venue`, `location`, and `time` with `estimated`, as the
+  site had them. The page is the entry's first bout's; the other bouts'
+  addresses, and the names in the other order, redirect to it. `removed`
+  is for a listing that was never a fight: no page, a 404. A fight the
+  source merely stops listing is not "off": the site does not know why it
+  went, and its address is a 404 (or the card is held, in fight week). An
+  entry names a day, so a fight put back on another date shows again.
+  Applied in the scrape and on every cache load. A held card goes bout by
+  bout: list every bout to take it all down.
+- Event markup (`structured_data.py`): what it claims is no more than the
+  page claims. An estimated start is sent as the day alone, the US Eastern
+  day the page's title gives; a checked time is sent as a UTC timestamp;
+  every scheduled event says `EventScheduled`. Google's Event guidelines,
+  read 9 Dec 2026, are quoted in MISTAKES.md.
 - The scrape report: `schedule_report.py` compares each scrape with the
   schedule as it stood and writes `schedule_changes.json` (on the volume):
   fights that left before their day, opponents changed, times and dates the

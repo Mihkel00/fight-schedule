@@ -450,9 +450,14 @@ def hold_dropped_cards(fights, previous, today=None, sports_ok=None):
 
 # ── Fights removed by hand ───────────────────────────────────────────────────
 # A fight that is off while the source still lists it (Garner v Dickens was
-# called off on 30 Nov 2026 and listed until 9 Dec), or that is being held.
+# postponed on 30 Nov 2026 and listed until 9 Dec), or that is being held.
 # removed_fights.json, in the repo: the bouts, the day, who says it is off.
 # It names a day, so a fight put back on another day is listed again.
+# 'status' says what happened: 'cancelled' (the default) and 'postponed' keep
+# the fight's address, which says so (site_pages.fight_off_page, MISTAKES.md
+# 2026-12-09); 'removed' is for a listing that was never a fight, and its
+# address is a 404. All three take the fight out of the schedule.
+REMOVED_STATUSES = ('cancelled', 'postponed', 'removed')
 REMOVED_FIGHTS_FILE = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'removed_fights.json')
 
 
@@ -466,6 +471,19 @@ def load_removed_fights():
     except Exception as e:
         logger.error(f"removed_fights.json could not be read: {e}")
         return []
+
+
+def removed_status(entry):
+    status = str(entry.get('status') or 'cancelled').lower()
+    return status if status in REMOVED_STATUSES else 'cancelled'
+
+
+def off_entries(removed=None):
+    """The entries whose fight keeps its address: confirmed cancelled or
+    postponed, and not longer ago than a finished fight is kept."""
+    removed = load_removed_fights() if removed is None else removed
+    cutoff = _retention_cutoff_iso()
+    return [e for e in removed if removed_status(e) != 'removed' and e.get('fights') and (e.get('date') or '') >= cutoff]
 
 
 def removed_keys(removed):

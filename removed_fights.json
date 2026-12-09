@@ -1,1 +1,42 @@
-[]
+[
+  {
+    "card": "Luis Alberto Lopez vs Angel Garcia",
+    "sport": "Boxing",
+    "status": "cancelled",
+    "date": "2026-12-13",
+    "time": "00:00",
+    "estimated": true,
+    "venue": "Kissimmee, Fla.",
+    "location": "Kissimmee, Fla.",
+    "checked": "2026-12-09",
+    "evidence": "BoxingScene (Lance Pugmire, 8 Dec 2026), \"Luis Alberto Lopez, Dominic Valle off Saturday ProBoxTV card\": Lopez withdrew with an injured bicep and Valle with the flu. The card in Kissimmee goes ahead under another main event. The date is the site's (UTC); in Florida it is Saturday 12 December.",
+    "fights": [
+      {
+        "fighter1": "Luis Alberto Lopez",
+        "fighter2": "Angel Garcia"
+      },
+      {
+        "fighter1": "Dominic Valle",
+        "fighter2": "Frency Fortunato Saya"
+      }
+    ]
+  },
+  {
+    "card": "Ryan Garner vs James Dickens",
+    "sport": "Boxing",
+    "status": "postponed",
+    "date": "2027-01-09",
+    "time": "19:00",
+    "estimated": true,
+    "venue": "Bournemouth, England",
+    "location": "Bournemouth, England",
+    "checked": "2026-12-09",
+    "evidence": "BBC Sport (Dan George, 30 Nov 2026), \"Ryan Garner v Jazza Dickens: WBC interim title fight postponed\": postponed after Garner suffered an injury; the two were set to meet on 9 January in Bournemouth; the promoter, Queensberry, will give updates in due course. No new date. The source listed the fight until 9 December.",
+    "fights": [
+      {
+        "fighter1": "Ryan Garner",
+        "fighter2": "James “Jazza” Dickens"
+      }
+    ]
+  }
+]
