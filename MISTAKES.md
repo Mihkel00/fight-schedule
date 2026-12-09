@@ -6,6 +6,34 @@ points out a mistake or one is discovered — before fixing it.
 
 ---
 
+## 2026-12-09 — A card the source stops listing leaves the site, on or off
+
+**What happened:** On the morning of 9 December boxingschedule.co changed its
+page: 171 fights where it had 59. Lopez v Garcia and Valle v Fortunato, both
+called off, were gone from it, and so was Bivol v Smith (12 Dec,
+Ekaterinburg, five bouts), which is on: DAZN (7 Dec) and The Independent
+(9 Dec) both carry it. The source gave Fury v Joshua a new time as well
+(17:30 for 19:00), so the hand-checked 23:00 no longer applied. Found before
+it reached a visitor, by running the pipeline on the new page on a local
+copy: the next scrape would have dropped a world title card three days out
+and put the week's biggest fight back at an estimate.
+
+**Root cause:** The list of coming boxing is whatever one source lists at
+the last scrape. A fight is carried forward only when a scrape *fails*; a
+scrape that works and lacks a card is read as "the card is off". The source
+drops cards for its own reasons and says nothing, so "not listed" and
+"cancelled" are one signal. And a hand-checked time was tied to one source
+value, with nothing to say when it stopped matching.
+
+**Rule:** A card that is on and that the source does not list is kept by
+hand in `kept_cards.json`, with who says it is on and the day that was
+read. The source wins the moment it lists any bout of the card again. A
+kept card is checked again in fight week: the source cannot report it
+cancelled, only a person can, by taking the entry out. The site does not
+yet say when a card leaves the schedule or when a correction stops
+matching; until it does, the source's page is compared with the site's by
+hand before a big weekend.
+
 ## 2026-12-09 — The admin's time override asked for a time the site cannot read
 
 **What happened:** The "Time Overrides" form in the admin says to enter the
