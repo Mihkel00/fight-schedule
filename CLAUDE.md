@@ -36,6 +36,12 @@ When the owner points out a mistake, or one is discovered, add an entry to
 - Data sources: ESPN (UFC schedule), boxingschedule.co (boxing schedule —
   has redesigned twice; parsers for all three layouts are kept), Wikipedia
   (fighter profiles, results, images), Wikidata and UFC.com (images).
+- Start times: boxingschedule.co calls every time it gives an estimate, and the
+  site shows it as one (`time_estimated`). `time_corrections.json` (in the repo,
+  not on the volume) holds hand-checked times: each entry names a card, the
+  source value it replaces and the evidence, and stops applying when the source
+  changes. The admin's "Time Overrides" (`time_overrides.json`, on the volume)
+  still sets a time per fight and cannot move a date.
 - Tailwind CSS is built locally and committed (`static/css/styles.css`); the
   deploy does not rebuild it. Rebuild with
   `npx tailwindcss -i static/css/input.css -o static/css/styles.css --minify`

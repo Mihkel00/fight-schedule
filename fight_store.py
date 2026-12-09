@@ -159,6 +159,68 @@ def apply_time_overrides(fights):
     return fights
 
 
+# Hand-checked start times (see MISTAKES.md 2026-12-09). The file ships with
+# the code, unlike time_overrides.json, which lives on the volume and is
+# edited in the admin. Each entry names a card (sport plus venue or
+# event_name), and under "times" maps what the source says ("YYYY-MM-DD
+# HH:MM", UTC) to what the broadcaster or promoter says. It applies only while
+# the source still says exactly that, so a source that corrects itself wins,
+# and it says where the right time came from ("evidence", "checked").
+TIME_CORRECTIONS_FILE = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'time_corrections.json')
+
+
+def load_time_corrections():
+    try:
+        with open(TIME_CORRECTIONS_FILE, 'r', encoding='utf-8') as f:
+            data = json.load(f)
+        return data if isinstance(data, list) else []
+    except FileNotFoundError:
+        return []
+    except Exception as e:
+        logger.error(f"time_corrections.json could not be read: {e}")
+        return []
+
+
+def _correction_for(fight, corrections):
+    said = f"{fight.get('date')} {fight.get('time')}"
+    for c in corrections:
+        if c.get('sport') != fight.get('sport') or said not in (c.get('times') or {}):
+            continue
+        keys = [k for k in ('venue', 'event_name') if c.get(k)]
+        if keys and all(fight.get(k) == c[k] for k in keys):
+            return c
+    return None
+
+
+def apply_time_corrections(fights, corrections=None):
+    """Replace a start time the source has wrong with the hand-checked one.
+    The fight keeps what the source said in 'source_start', which also marks it
+    as done: a corrected fight is never corrected twice, so this is safe on
+    fresh scraper output and on a cache written before a correction existed.
+    A boxing page's address carries the date, so the old address is found
+    again through 'source_start' (site_pages.boxing_event_detail)."""
+    corrections = load_time_corrections() if corrections is None else corrections
+    if not corrections:
+        return fights
+    applied = 0
+    for fight in fights:
+        if fight.get('source_start'):
+            continue
+        c = _correction_for(fight, corrections)
+        if not c:
+            continue
+        said = f"{fight['date']} {fight['time']}"
+        new_date, new_time = c['times'][said].split(' ')
+        fight['source_start'] = said
+        fight['date'], fight['time'] = new_date, new_time
+        if 'estimated' in c:
+            fight['time_estimated'] = bool(c['estimated'])
+        applied += 1
+    if applied:
+        logger.info(f"Time corrections applied to {applied} fight(s)")
+    return fights
+
+
 def is_big_name_fight(fight):
     """Check if fight involves a big-name fighter"""
     model = BigNameFighter()
@@ -320,6 +382,8 @@ def load_cache(max_age_hours=None):
             # A cache written before listings were deduplicated may hold repeats
             _seen = set()
             fights = [f for f in fights if not (_fight_key(f) in _seen or _seen.add(_fight_key(f)))]
+            # A cache written before a correction was added still has the source's time
+            fights = apply_time_corrections(fights)
             fights = normalize_ufc_cards(fights)
             fights = apply_time_overrides(fights)
 
@@ -443,7 +507,7 @@ def save_last_good(sport, fights, merge=False):
 # recomputed on display so they always reflect the latest data.
 _ARCHIVE_FIELDS = ('fighter1', 'fighter2', 'date', 'time', 'time_estimated', 'venue', 'location', 'sport',
                    'event_name', 'weight_class', 'card_type', 'rounds', 'is_main_event', 'streaming',
-                   'bout_order')
+                   'bout_order', 'source_start')
 
 
 def archived_fights(live):

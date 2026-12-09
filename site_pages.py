@@ -508,6 +508,12 @@ def boxing_event_detail(event_slug):
                 break
 
     if not target_fight:
+        # A card whose start was corrected onto another UTC day has a new address;
+        # the one it had (the source's date) goes to it.
+        for fight in boxing_fights:
+            if (fight.get('source_start') or '')[:10] == date_str and \
+                    f"{formatting._to_slug(fight['fighter1'])}-vs-{formatting._to_slug(fight['fighter2'])}" == fighter_slug:
+                return redirect(f"/boxing-event/{fighter_slug}-{fight['date']}", code=301)
         logger.warning(f"No boxing fight found for {event_slug}")
         abort(404)
 
