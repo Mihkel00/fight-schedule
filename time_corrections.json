@@ -18,6 +18,33 @@
     "evidence": "FightNews fight-week schedule (7 Dec): Sunday 13 December, prelims 10am local, main card and pay-per-view noon local (Queensland, UTC+10). Fox Sports Australia: 1pm AEDT. Premier Boxing Champions gives 7.30pm ET Saturday for the start of DAZN's stream. This is the main card. The source gives no time; Saturday 10:00 UTC was this site's venue guess."
   },
   {
+    "card": "Michel Soro vs George Liddard",
+    "sport": "Boxing",
+    "venue": "Monte Carlo, Monaco",
+    "times": {"2026-12-12 21:00": "2026-12-12 18:00"},
+    "estimated": false,
+    "checked": "2026-12-09",
+    "evidence": "DAZN (8 Dec): coverage begins 6pm UK time, ring walks for the main event scheduled 9.34pm, timings subject to change. Matchroom's event page: fight night 7pm local (Monaco, UTC+1). Monaco Life (8 Dec): doors 6pm, boxing begins 7pm. This is the start of the broadcast. DAZN Spain's schedule table and Bad Left Hook's weekly schedule give an hour later (8pm Spanish time, 2pm ET). The source gives no time; 21:00 UTC was this site's venue guess."
+  },
+  {
+    "card": "Devin Haney vs Liam Paro",
+    "sport": "Boxing",
+    "venue": "San Francisco",
+    "times": {"2026-12-20 00:00": "2026-12-20 01:00"},
+    "estimated": false,
+    "checked": "2026-12-09",
+    "evidence": "The organisers' release (11 Nov, on fightweek.com): a four-fight DAZN pay-per-view broadcast beginning 8pm ET / 5pm PT on Saturday 19 December. DAZN (23 Nov): pay-per-view coverage begins 5pm local time, ring walks not confirmed. This is the start of the pay-per-view broadcast. The source's 7pm ET is its template estimate."
+  },
+  {
+    "card": "Jake Paul vs Cedric Doumbe",
+    "sport": "Boxing",
+    "venue": "Dubai, United Arab Emirates",
+    "times": {"2026-12-24 17:00": "2026-12-24 19:00"},
+    "estimated": false,
+    "checked": "2026-12-09",
+    "evidence": "Most Valuable Promotions' release (8 Dec, mostvaluablepromotions.com): the main card begins 2pm ET, 7pm GMT, 11pm in Dubai on Thursday 24 December. The time of the main event is not announced. This is the main card. The source gives no time; 17:00 UTC was this site's venue guess."
+  },
+  {
     "card": "UFC Fight Night: Salkilld vs. Saint Denis",
     "sport": "UFC",
     "event_name": "UFC Fight Night: Salkilld vs. Saint Denis",

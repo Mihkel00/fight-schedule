@@ -14,7 +14,10 @@ one). The site showed those as firm times. Fury v Joshua (11 Dec) stood at
 19:00 UTC; the main card is 23:00 and the ring walks 01:00. Lara v Tszyu had
 no time at the source, and the venue guess put it on Saturday evening on the
 Gold Coast; it is Sunday at noon there, 16 hours later. Of six cards checked
-against the broadcaster or promoter, all six were off, by 1 to 16 hours. Two
+against the broadcaster or promoter, five were off, by 1 to 16 hours. (The
+sixth, Lopez v Garcia, was first counted as off too. That set the arena's
+first fight, 6 pm ET, against the source's 7 pm ET; the broadcast's start was
+never found, and three sites give three times.) Two
 UFC cards (Sydney 6 Feb, Cleveland 13 Feb) were three hours early because
 ESPN's feed is. Found on 2026-12-09 when the owner asked for the times to be
 checked against two other data sources.

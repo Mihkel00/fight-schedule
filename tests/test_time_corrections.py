@@ -118,6 +118,26 @@ def test_lara_v_tszyu_is_sunday_noon_on_the_gold_coast():
     assert local.strftime('%A %H:%M') == 'Sunday 12:00'
 
 
+def test_three_more_cards_stand_at_the_broadcasters_start():
+    fights = fight_store.apply_time_corrections(_boxing())
+    for venue, said, now, bouts in (('Monte Carlo, Monaco', '2026-12-12 21:00', '2026-12-12 18:00', 5),
+                                    ('San Francisco', '2026-12-20 00:00', '2026-12-20 01:00', 2),
+                                    ('Dubai, United Arab Emirates', '2026-12-24 17:00', '2026-12-24 19:00', 1)):
+        card = _card(fights, venue, said[:10])
+        assert len(card) == bouts, venue
+        assert all(f"{f['date']} {f['time']}" == now and f['time_estimated'] is False for f in card), venue
+        assert all(f['source_start'] == said for f in card), venue
+        assert said[:10] == now[:10]                                      # no address moves with these three
+    local = datetime.datetime(2026, 12, 24, 19, 0, tzinfo=datetime.timezone.utc).astimezone(B.ZoneInfo('Asia/Dubai'))
+    assert local.strftime('%H:%M') == '23:00'
+
+
+def test_a_card_whose_time_was_not_found_is_left_as_the_source_has_it():
+    # Lopez v Garcia: the arena's first fight is 6 pm ET, the broadcast's start is not established.
+    card = _card(fight_store.apply_time_corrections(_boxing()), 'Kissimmee, Fla.', '2026-12-13')
+    assert card and all(f['time'] == '00:00' and f['time_estimated'] and 'source_start' not in f for f in card)
+
+
 def test_espn_has_february_early_and_the_corrections_put_it_right():
     """ESPN: Sydney 19:00 / 22:00 UTC, Cleveland 20:00 / 22:00. UFC.com: prelims 5 pm EST, main card 8 pm EST."""
     raw = _ufc_feb()
@@ -232,5 +252,7 @@ def test_the_fight_page_shows_a_checked_time_plain_and_an_estimate_marked(data_d
     fury = c.get('/boxing-event/tyson-fury-vs-anthony-joshua-2026-12-11').get_data(as_text=True)
     assert 'data-utc-time="23:00" data-date="2026-12-11" data-estimated="false"' in fury
     haney = c.get('/boxing-event/devin-haney-vs-liam-paro-2026-12-20').get_data(as_text=True)
-    assert 'data-utc-time="00:00" data-date="2026-12-20" data-estimated="true"' in haney
-    assert 'Estimated' in haney and 'around 7pm ET' in haney
+    assert 'data-utc-time="01:00" data-date="2026-12-20" data-estimated="false"' in haney
+    lopez = c.get('/boxing-event/luis-alberto-lopez-vs-angel-garcia-2026-12-13').get_data(as_text=True)
+    assert 'data-utc-time="00:00" data-date="2026-12-13" data-estimated="true"' in lopez
+    assert 'Estimated' in lopez and 'around 7pm ET' in lopez
