@@ -310,6 +310,16 @@ def debug_state():
         checks = _inv.model_checks(fs)
         return jsonify({'fights': len(fs), 'healthy': all(c['ok'] for c in checks), 'checks': checks})
 
+    if part == 'changes':
+        # What changed at the last scrapes and which hand fixes still hold (schedule_report.py)
+        import alerts as _alerts
+        import schedule_report as _report
+        state = _report.load()
+        n = int(request.args.get('limit', 5))
+        return jsonify({'latest': state.get('latest'), 'reports': (state.get('reports') or [])[-n:],
+                        'last_new': state.get('last_new'), 'last_email': state.get('last_email'),
+                        'email_on': _alerts.enabled()})
+
     if part == 'health':
         return jsonify(_runs.health(extra={'lock_error': _locks.last_error, 'cache_age_hours': _cache_age_hours()}))
 

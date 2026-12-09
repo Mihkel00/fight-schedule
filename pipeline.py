@@ -307,6 +307,15 @@ def _scrape_all_sources():
     debug_log.close()
     print("\n✓ Debug comparison saved to: data_sources_comparison.txt\n")
     
+    # What changed since the schedule was last saved, and which hand fixes
+    # still hold (schedule_report.py). It reads; it changes nothing shown.
+    try:
+        import schedule_report
+        schedule_report.record(schedule_report.build(previous_cache, fights,
+                                                     sources_ok={'UFC': ufc_ok, 'Boxing': boxing_ok}))
+    except Exception as e:
+        logger.error(f"schedule report failed: {e}", exc_info=True)
+
     # Apply manual time overrides
     fights = fight_store.apply_time_overrides(fights)
     

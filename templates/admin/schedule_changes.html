@@ -1,0 +1,65 @@
+{% extends 'admin/master.html' %}
+
+{% block body %}
+<style>
+    .admin-panel { background: #0d0d0d; color: #efe5e4; padding: 30px; min-height: 100vh; }
+    .admin-panel h1 { font-size: 2rem; font-weight: 700; margin-bottom: 6px; }
+    .admin-panel h2 { font-size: 1.1rem; font-weight: 700; margin: 28px 0 10px; }
+    .sub { color: #998c8a; margin-bottom: 20px; }
+    .box { background: #161616; border: 1px solid #2e2d2d; border-radius: 8px; padding: 14px 18px; }
+    .box.look { border-color: #fb923c; }
+    .box li { margin: 6px 0 6px 18px; }
+    table { width: 100%; border-collapse: collapse; background: #161616; border: 1px solid #2e2d2d; }
+    th { background: #1f1f1f; text-align: left; padding: 10px 14px; font-size: 0.8rem; text-transform: uppercase; color: #998c8a; }
+    td { padding: 10px 14px; border-top: 1px solid #2e2d2d; vertical-align: top; }
+    .ok { color: #4ade80; } .bad { color: #f87171; } .dim { color: #998c8a; }
+    pre { white-space: pre-wrap; font-family: inherit; margin: 0; }
+</style>
+
+<div class="admin-panel">
+    <h1>Schedule Changes</h1>
+    <div class="sub">
+        What the sources changed at each scrape. Nothing here changes the site.
+        Email is {% if email_on %}<span class="ok">on</span>{% else %}<span class="bad">off (set RESEND_API_KEY and ALERT_EMAIL)</span>{% endif %}{% if last_email and last_email.sent %}; last sent for the scrape of {{ last_email.at }}{% endif %}.
+    </div>
+
+    {% if not latest %}
+    <div class="box dim">No scrape has written a report yet.</div>
+    {% else %}
+    <h2>Last scrape, {{ latest.at }}: Boxing {{ latest.counts.Boxing }}, UFC {{ latest.counts.UFC }} coming fights</h2>
+    {% if latest.look %}
+    <div class="box look"><ul>{% for x in latest.look %}<li>{{ x.text }}</li>{% endfor %}</ul></div>
+    {% else %}
+    <div class="box dim">Nothing to look at.</div>
+    {% endif %}
+
+    <h2>Hand fixes</h2>
+    <table>
+        <thead><tr><th>Kind</th><th>Card</th><th>State</th><th>Detail</th></tr></thead>
+        <tbody>
+        {% for x in latest.fixes %}
+        <tr>
+            <td>{{ x.kind }}</td>
+            <td><strong>{{ x.card }}</strong></td>
+            <td class="{{ 'ok' if x.state in ('applied', 'kept') else 'dim' if x.state in ('over', 'card not listed') else 'bad' }}">{{ x.state }}</td>
+            <td class="dim">{% if x.kind == 'correction' %}{{ x.bouts }} bouts{% if x.source_says %}; the source says {{ x.source_says|join(', ') }}, the correction expects {{ x.expects|join(', ') }}{% endif %}{% elif x.kind == 'kept card' %}{{ x.bouts }} bouts on {{ x.date }}, checked {{ x.checked }}{% endif %}</td>
+        </tr>
+        {% else %}
+        <tr><td colspan="4" class="dim">None.</td></tr>
+        {% endfor %}
+        </tbody>
+    </table>
+
+    <h2>Earlier scrapes that changed something</h2>
+    {% for r in past %}
+    <div class="box" style="margin-bottom: 10px;">
+        <strong>{{ r.at }}</strong>
+        <span class="dim">left {{ r.left|length }}, changed {{ r.changed|length }}, moved {{ r.moved|length }}, new {{ r.new|length }}</span>
+        {% if r.look %}<ul>{% for x in r.look %}<li>{{ x.text }}</li>{% endfor %}</ul>{% endif %}
+    </div>
+    {% else %}
+    <div class="box dim">None yet.</div>
+    {% endfor %}
+    {% endif %}
+</div>
+{% endblock %}

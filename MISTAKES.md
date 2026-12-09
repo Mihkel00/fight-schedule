@@ -29,10 +29,11 @@ value, with nothing to say when it stopped matching.
 hand in `kept_cards.json`, with who says it is on and the day that was
 read. The source wins the moment it lists any bout of the card again. A
 kept card is checked again in fight week: the source cannot report it
-cancelled, only a person can, by taking the entry out. The site does not
-yet say when a card leaves the schedule or when a correction stops
-matching; until it does, the source's page is compared with the site's by
-hand before a big weekend.
+cancelled, only a person can, by taking the entry out. Every scrape writes
+down what the source changed and which hand fixes still hold
+(`schedule_report.py`): a main event that leaves or moves inside two weeks,
+and a correction that stops matching, are sent to the owner once and shown
+in the admin. A change the site cannot judge is said, not swallowed.
 
 ## 2026-12-09 — The admin's time override asked for a time the site cannot read
 

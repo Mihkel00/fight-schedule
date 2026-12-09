@@ -51,6 +51,15 @@ When the owner points out a mistake, or one is discovered, add an entry to
   The source wins as soon as it lists any bout of the card again. The source
   cannot report a kept card cancelled: taking the entry out of the file does,
   so a kept card is checked again in fight week.
+- The scrape report: `schedule_report.py` compares each scrape with the
+  schedule as it stood and writes `schedule_changes.json` (on the volume):
+  fights that left before their day, opponents changed, times and dates the
+  source moved, new fights, and the state of every hand fix. The lines worth
+  a person's look (a main event within 14 days, a correction that no longer
+  applies, a boxing source with no new card for 10 days) are emailed once
+  through `alerts.py` and shown in the admin under "Schedule Changes" and in
+  the debug API (`part=changes`). It reads; it never changes what is shown,
+  and a failure in it cannot stop a scrape.
 - Tailwind CSS is built locally and committed (`static/css/styles.css`); the
   deploy does not rebuild it. Rebuild with
   `npx tailwindcss -i static/css/input.css -o static/css/styles.css --minify`

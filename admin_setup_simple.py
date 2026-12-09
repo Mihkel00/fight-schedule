@@ -241,6 +241,20 @@ import image_pipeline as images
 _FILTERS = ('review', 'missing', 'rejected', 'legacy', 'approved', 'all')
 
 
+class ScheduleChangesView(ProtectedBaseView):
+    """What changed at the sources, scrape by scrape, and which hand fixes still hold."""
+
+    @expose('/')
+    def index(self):
+        import alerts
+        import schedule_report
+        state = schedule_report.load()
+        latest = state.get('latest') or {}
+        past = [r for r in reversed(state.get('reports') or []) if r.get('at') != latest.get('at')]
+        return self.render('admin/schedule_changes.html', latest=latest, past=past[:20],
+                           email_on=alerts.enabled(), last_email=state.get('last_email'))
+
+
 class ReviewImagesView(ProtectedBaseView):
     """Audit, fix and bulk-refresh fighter images. Actions are JSON (in-place
     tile updates, no page reload) with a plain form fallback that returns to
@@ -476,5 +490,6 @@ def setup_admin(app):
     admin.add_view(ReviewImagesView(name='Review Images', endpoint='review_images'))
     admin.add_view(BigNameFighterView(name='Big Name Fighters', endpoint='big_names'))
     admin.add_view(TimeOverrideView(name='Time Overrides', endpoint='time_overrides'))
+    admin.add_view(ScheduleChangesView(name='Schedule Changes', endpoint='schedule_changes'))
 
     return admin
