@@ -6,6 +6,22 @@ points out a mistake or one is discovered — before fixing it.
 
 ---
 
+## 2026-12-21 — Named the wrong fight as the cause of the 28 November traffic spike
+
+**What happened:** On 30 November I told the owner that the 28 November spike
+(1,573 page views, 1,001 pages seen) was "most likely Kabayel vs Hysa". Google's
+November report shows it was Mikkel Kessler vs Bernard Joseph: 920 of the
+month's 1.3K search clicks went to that one page, and 764 came from Denmark.
+
+**Root cause:** I matched the date of the spike to the biggest name I knew on
+that weekend's schedule, and never checked which page the visits went to. The
+`usage` numbers are per page type, not per fight, so they could not answer it,
+and I did not say so. "Most likely" made a guess read as a finding.
+
+**Rule:** A cause for a traffic change is named only from per-page data (Search
+Console's Pages report). Without it, the answer is "unknown until we see the
+page report", not the biggest fight on the date.
+
 ## 2026-12-09 — Search engines were told an estimated start as an exact one, and a cancelled fight as a missing page
 
 **What happened:** Two things the event pages tell search engines were

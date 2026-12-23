@@ -54,3 +54,8 @@
 @media (hover: hover) and (pointer: fine) { .pv-toc a:hover { color: var(--t1); } }
 /* a link in a message card's text (the page of a fight that is off: "The rest of the card goes ahead: ...") */
 .mc-p a { color: var(--t1); text-decoration: underline; text-decoration-color: var(--t3); text-underline-offset: 3px; }
+
+/* where the UFC cards came from, while Wikipedia stands in for ESPN */
+.src-line { margin-top: 14px; font: 500 13px/1.45 var(--f-t); color: var(--t2); }
+.src-line a { text-decoration: underline; text-decoration-color: var(--line2); text-underline-offset: 3px; }
+@media (hover: hover) { .src-line a:hover { color: var(--t1); text-decoration-color: var(--t2); } }

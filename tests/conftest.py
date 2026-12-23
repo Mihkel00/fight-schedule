@@ -25,6 +25,8 @@ seo.ping_indexnow = lambda u: None
 profile_store._real_refresh_profiles = profile_store.refresh_profiles   # for tests that fake Wikipedia
 profile_store.refresh_profiles = lambda *a, **k: None
 profile_store._maybe_start_profile_job = lambda f: None
+import pipeline  # noqa: E402
+pipeline.scrape_ufc_wikipedia = lambda *a, **k: {'cards': [], 'outcome': 'http_error', 'counts': {'cards': 0, 'fights': 0}}   # no Wikipedia calls
 A._images.fill_credits = lambda *a, **k: 0    # no Wikimedia calls from tests
 _SEEDED = set(os.listdir(_SCRATCH))   # files app.py copies in at import; keep them
 

@@ -101,7 +101,7 @@
 {%- elif fv.state == 'prelims' %}<p class="ld-note">Main card {{ ui.time_el(e, 'short', zone='us_uk') }}</p>
 {%- else %}<p class="ld-note" data-night{% if not fv.notes %} hidden{% endif %}>{% for kind, val in fv.notes %}{% if not loop.first %}<span class="ns" aria-hidden="true">{{ _NB }}</span>{% endif %}<span class="nt {{ kind }}">{{ _note(kind, val) }}</span>{% endfor %}</p>
 {%- endif %}
-{%- if fv.one_bout %}<p class="ld-note solo-n">Only the main event has been announced so far.</p>{% endif -%}
+{%- if fv.one_bout %}<p class="ld-note solo-n">{{ 'No fights have been announced yet.' if fv.nobody else 'Only the main event has been announced so far.' }}</p>{% endif -%}
 </div>
 <p class="tz-copy">Times in <b class="tz-display">ET / UK</b></p>
 <div class="wh-go">{{ watch_panel(fv) }}
@@ -206,7 +206,8 @@
 
 {#- Where the page sits (the BreadcrumbList JSON-LD in the head is unchanged), and the photo credit. -#}
 {%- macro page_end(fv) -%}
-<div class="fp-end"><nav class="crumbs" aria-label="Breadcrumb"><a href="/">Schedule</a><span class="cs" aria-hidden="true">›</span><a href="{{ fv.section[1] }}">{{ fv.section[2] }}</a><span class="cs" aria-hidden="true">›</span><span aria-current="page">{{ fv.crumb }}</span></nav>{{ photo_credit_line(fv.sport, fv.credit_m) }}</div>
+<div class="fp-end"><nav class="crumbs" aria-label="Breadcrumb"><a href="/">Schedule</a><span class="cs" aria-hidden="true">›</span><a href="{{ fv.section[1] }}">{{ fv.section[2] }}</a><span class="cs" aria-hidden="true">›</span><span aria-current="page">{{ fv.crumb }}</span></nav>{% if fv.wiki_url %}<div class="credits">{% endif %}{{ photo_credit_line(fv.sport, fv.credit_m) }}
+{%- if fv.wiki_url %}<p class="photo-credit">UFC card data: <a href="{{ fv.wiki_url }}" target="_blank" rel="noopener">Wikipedia</a></p></div>{% endif %}</div>
 {%- endmacro %}
 
 {#- ---------------------------------------------------------------- the page -#}

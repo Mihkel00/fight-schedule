@@ -12,7 +12,8 @@ import runs as _runs
 import threading
 import time
 from datetime import date
-from scrapers import scrape_boxing as scrape_boxing_events, scrape_ufc as scrape_ufc_events
+from scrapers import scrape_boxing as scrape_boxing_events, scrape_ufc as scrape_ufc_events, scrape_ufc_wikipedia
+from scrapers import ufc_wikipedia as _wiki
 from core import data_path, logger
 import fight_store
 import photos
@@ -138,6 +139,33 @@ def _run_source(source, fn, log):
     return fights, status, rec
 
 
+def _ufc_backup(stored, log):
+    """ESPN did not answer: bring the stored UFC cards up to date from Wikipedia
+    (scrapers/ufc_wikipedia.py). Returns (fights, used); the stored fights come
+    back as they were when Wikipedia cannot be read either. Its run is recorded
+    as 'UFC-backup', so /health keeps saying that ESPN is down."""
+    started = time.time()
+    notes = []
+    try:
+        result = scrape_ufc_wikipedia()
+        n, outcome = result['counts']['fights'], result['outcome']
+        used = outcome == 'parsed' and n >= FLOOR['UFC']
+        if used:
+            espn = _runs.last_ok_run('UFC')
+            stored, notes = _wiki.merge(stored, result['cards'], as_of=(espn or {}).get('fetched_at'))
+    except Exception as e:
+        logger.error(f"UFC backup crashed: {e}", exc_info=True)
+        result, used, outcome = {'diagnostics': {'error': f'{type(e).__name__}: {e}'}}, False, 'crash'
+    diagnostics = dict(result.get('diagnostics') or {}, changes=notes)
+    _runs.write_run('UFC-backup', 'ok' if used else 'failed', outcome, counts=result.get('counts'),
+                    layout='wikipedia', snapshots=result.get('snapshots'), diagnostics=diagnostics,
+                    duration_s=round(time.time() - started, 1))
+    log(f"  -> UFC backup (Wikipedia): {'used' if used else 'not used'} ({outcome}), {result.get('counts')}")
+    for x in notes:
+        log(f"     {x}")
+    return stored, used
+
+
 def _scrape_all_sources():
     """Fetch upcoming UFC and Boxing fights from multiple sources"""
     # Open debug log file
@@ -223,6 +251,7 @@ def _scrape_all_sources():
     if boxing_ok:
         fight_store.save_last_good('Boxing', boxingschedule_fights)
 
+    ufc_backup_used = False
     if not (ufc_ok and boxing_ok):
         # Carry forward the failed sport from the previous cache, or — if the
         # cache is gone (cleared, corrupted) — from the source's last good scrape
@@ -236,8 +265,10 @@ def _scrape_all_sources():
                 carried, origin = [dict(f) for f in fight_store.load_last_good(sport)], 'last-good snapshot'
             _seen = set()
             carried = [f for f in carried if not (fight_store._fight_key(f) in _seen or _seen.add(fight_store._fight_key(f)))]
-            fights = [f for f in fights if f.get('sport') != sport] + carried
             log(f"  -> carried forward {len(carried)} {sport} fights from the {origin}")
+            if sport == 'UFC':
+                carried, ufc_backup_used = _ufc_backup(carried, log)
+            fights = [f for f in fights if f.get('sport') != sport] + carried
         if not ufc_ok and not boxing_ok:
             logger.error("SCRAPER FAILURE: both scrapers failed, serving cached data only")
 
@@ -321,7 +352,7 @@ def _scrape_all_sources():
     try:
         import schedule_report
         schedule_report.record(schedule_report.build(previous_cache, fights, listed_raw=listed_raw,
-                                                     sources_ok={'UFC': ufc_ok, 'Boxing': boxing_ok}))
+                                                     sources_ok={'UFC': ufc_ok or ufc_backup_used, 'Boxing': boxing_ok}))
     except Exception as e:
         logger.error(f"schedule report failed: {e}", exc_info=True)
 
