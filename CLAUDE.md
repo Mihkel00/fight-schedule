@@ -36,6 +36,17 @@ When the owner points out a mistake, or one is discovered, add an entry to
 - Data sources: ESPN (UFC schedule), boxingschedule.co (boxing schedule —
   has redesigned twice; parsers for all three layouts are kept), Wikipedia
   (fighter profiles, results, images), Wikidata and UFC.com (images).
+- UFC backup (since 2026-12-23): when a UFC scrape fails (ESPN has answered 403
+  to our server since 20 Dec 2026), `pipeline._ufc_backup` reads Wikipedia
+  (`scrapers/ufc_wikipedia.py`: "List of UFC events", then every card's article
+  in one query) and lays it over the stored cards; the rules are at `merge`.
+  Wikipedia has no start times: stored times stay, new bouts and cards have
+  none. Bouts it lists carry `wiki_page`, and the UFC pages then credit it.
+  Its runs and raw answers are the source `UFC-backup` in the debug API
+  (`part=run_log&source=UFC-backup`); `/health` stays 503 for ESPN and shows
+  `ufc_backup`. When ESPN answers it takes over whole: a card only Wikipedia
+  has then leaves the site. Do not get round ESPN's refusal (other hosts,
+  proxies): Disney's terms forbid automated copying.
 - Start times: boxingschedule.co calls every time it gives an estimate, and the
   site shows it as one (`time_estimated`). `time_corrections.json` (in the repo,
   not on the volume) holds hand-checked times: each entry names a card, the

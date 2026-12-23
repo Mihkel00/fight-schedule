@@ -8,6 +8,7 @@ import affiliates as _aff
 import os
 import re
 from datetime import date, datetime, timedelta
+from urllib.parse import quote
 from flask import abort, redirect, render_template, request
 from core import app, logger
 import design
@@ -17,6 +18,7 @@ import photos
 import pipeline
 import preview_service
 import seo
+from scrapers import ufc_wikipedia as _ufc_wiki
 
 
 _NUMBERED_UFC = re.compile(r'^UFC \d+\b')
@@ -250,6 +252,10 @@ def _sport_page_parts(fights, sport, all_events):
             'refresh_hours': int(fight_store.CACHE_DURATION.total_seconds() // 3600)}
 
 
+def _wiki_url(title):
+    return 'https://en.wikipedia.org/wiki/' + quote(title.replace(' ', '_'), safe="/:(),'")
+
+
 @app.route('/ufc')
 def ufc_schedule():
     """UFC schedule landing page."""
@@ -271,6 +277,9 @@ def ufc_schedule():
         'placeholder': '/static/placeholder-fighter-mma.svg',
         'other_path': '/boxing',
         'other_label': 'boxing schedule',
+        # Wikipedia is standing in for ESPN (scrapers/ufc_wikipedia.py)
+        'wiki_url': _wiki_url(_ufc_wiki.LIST_PAGE) if any(
+            f.get('wiki_page') for f in fight_store.upcoming_only(fights) if f.get('sport') == 'UFC') else None,
     }
     return render_template('sport_schedule.html', page=page, all_events=all_events, recent_events=recent_events,
                            **_sport_page_parts(fights, 'UFC', all_events))
@@ -573,6 +582,8 @@ def event_detail(event_slug):
 
     fv = fight_view('UFC', main_event_fight, [('Main card', main_card_fights), ('Prelims', prelim_fights)],
                     event_data, event_slug)
+    wiki_page = next((f['wiki_page'] for f in event_fights_list if f.get('wiki_page')), None)
+    fv['wiki_url'] = _wiki_url(wiki_page) if wiki_page else None      # credited under the page
     return render_template('event_detail.html', event=event_data, fv=fv)
 
 
@@ -942,6 +953,7 @@ def fight_view(sport, main, groups, event, slug):
         'has_time': bool(start), 'notes': notes, 'result': result, 'pending_label': pending_label, 'in_grace': in_grace,
         'watch': watch, 'watch_plain': plain, 'slug': slug, 'gcal': _gcal(sport, e, event),
         'tape': _tape_view(sport, e), 'groups': view_groups, 'total': total, 'one_bout': total <= 1,
+        'nobody': all('TBA' in (e.get(k) or 'TBA').upper().split() for k in ('fighter1', 'fighter2')),
         # sitemap + index, or noindex (the same rule the sitemap applies: design.worth_indexing)
         'indexable': design.worth_indexing(e, len(e['undercard']), _tape_view(sport, e) is not None, bool(pv_event)),
         'any_res': past and any_res, 'pv_event': pv_event, 'section': section, 'crumb': crumb,

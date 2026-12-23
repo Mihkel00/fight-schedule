@@ -177,6 +177,7 @@
 .crumbs [aria-current] { color: var(--t1); }
 .crumbs .cs { color: var(--t3); }
 .photo-credit { color: var(--t2); }
+.credits { display: grid; gap: 6px; }
 .fight + .page-foot, main + .page-foot { margin-top: 56px; }
 
 /* =========================================================

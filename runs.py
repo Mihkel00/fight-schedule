@@ -232,6 +232,11 @@ def health(sources=('UFC', 'Boxing'), extra=None):
         'checked_at': _now_iso(),
         'sources': per,
     }
+    ufc = next((p for p in per if p['source'] == 'UFC'), None)
+    backup = last_run('UFC-backup')
+    if backup and ufc and (ufc['last_run'] or {}).get('status') == 'failed':
+        # ESPN is down: whether Wikipedia is standing in (scrapers/ufc_wikipedia.py)
+        out['ufc_backup'] = {k: backup.get(k) for k in ('fetched_at', 'status', 'outcome', 'counts')}
     if extra:
         out.update(extra)
     return out

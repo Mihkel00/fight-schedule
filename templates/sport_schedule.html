@@ -51,6 +51,9 @@
 {{ ui.big_band(bigs, page.heading, placement=sp ~ '_lead', sport_said=(page.sport == 'Boxing')) }}
 <div class="wrap">
 {{ ui.schedule(sch, placement=sp ~ '_list') }}
+{%- if page.wiki_url %}
+<p class="src-line">UFC card data: <a href="{{ page.wiki_url }}" target="_blank" rel="noopener">Wikipedia</a></p>
+{%- endif %}
 {{ results_section() }}
 </div>
 {%- else %}
