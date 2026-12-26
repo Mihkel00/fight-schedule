@@ -58,6 +58,11 @@ When the owner points out a mistake, or one is discovered, add an entry to
   sets a time per fight, as 24-hour UTC, and marks it checked; it cannot move
   a date, anything that is not `HH:MM` is refused and ignored, and its list
   says which overrides match no fight.
+- AI previews (`preview_service.py`, checks in `previews.py`): one is rewritten
+  when its facts or `CHECK_VERSION` change; until then the stored one stays up
+  if it passes the current check. `part=previews` in the debug API shows
+  the last error from the model and the state of each upcoming preview: read it
+  before raising `CHECK_VERSION`.
 - Cards kept by hand: `kept_cards.json` (in the repo) holds a card that is on
   and that the source has stopped listing, with who says it is on and the day
   that was read. `fight_store.apply_kept_cards` adds it after the scrapers'

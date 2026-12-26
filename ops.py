@@ -22,6 +22,7 @@ from scrapers import scrape_boxing as scrape_boxing_events, scrape_ufc as scrape
 from core import admin_required, app, data_path, logger
 import fight_store
 import pipeline
+import preview_service
 import profile_store
 import seo
 import tracking
@@ -322,6 +323,10 @@ def debug_state():
 
     if part == 'health':
         return jsonify(_runs.health(extra={'lock_error': _locks.last_error, 'cache_age_hours': _cache_age_hours()}))
+
+    if part == 'previews':
+        # The AI previews of upcoming fights, and how the last call to the model went
+        return jsonify(preview_service.status())
 
     if part == 'run_log':
         # Recent run records per source, newest last
