@@ -87,11 +87,11 @@ def _correction_states(after, corrections, today):
 
 
 def _kept_states(after, kept, today):
-    listed = {(f.get('sport'), fight_store._pair(f)) for f in after if not f.get('kept')}
+    listed = {(f.get('sport'), fight_store._pair_folded(f)) for f in after if not f.get('kept')}
     out = []
     for entry in kept:
         bouts = fight_store.kept_card_fights(entry)
-        if any((b.get('sport'), fight_store._pair(b)) in listed for b in bouts):
+        if any((b.get('sport'), fight_store._pair_folded(b)) in listed for b in bouts):
             state = 'source lists it again'
         elif (entry.get('date') or '') < today:
             state = 'over'

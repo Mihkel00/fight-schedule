@@ -313,6 +313,14 @@ def _pair(f):
     return tuple(sorted([(f.get('fighter1') or '').strip().lower(), (f.get('fighter2') or '').strip().lower()]))
 
 
+def _pair_folded(f):
+    """_pair without accents: a source writes 'Lukasz Puczynski' for 'Łukasz Puczyński'."""
+    def fold(name):
+        name = unicodedata.normalize('NFKD', (name or '').strip().lower().translate(str.maketrans('łøđ', 'lod')))
+        return ''.join(c for c in name if not unicodedata.combining(c))
+    return tuple(sorted([fold(f.get('fighter1')), fold(f.get('fighter2'))]))
+
+
 def kept_card_fights(entry):
     """An entry's bouts with the fields a scraped fight has, marked 'kept'."""
     out = []
@@ -324,6 +332,24 @@ def kept_card_fights(entry):
         f['kept'] = True
         out.append(f)
     return out
+
+
+# Channels the source does not list: a card on a national service as well as the
+# one the source names (extra_channels.json, in the repo). Shown on the fight's
+# page with the country each covers; the lists keep the source's channel.
+EXTRA_CHANNELS_FILE = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'extra_channels.json')
+
+
+def extra_channels(fight, entries=None):
+    """The hand-added entry for this fight's card, or None."""
+    if entries is None:
+        try:
+            with open(EXTRA_CHANNELS_FILE, 'r', encoding='utf-8') as f:
+                entries = json.load(f)
+        except Exception as e:
+            logger.error(f"extra_channels.json could not be read: {e}")
+            return None
+    return next((c for c in entries if all(c.get(k) and c[k] == fight.get(k) for k in ('sport', 'date', 'venue'))), None)
 
 
 def _stored_image(name):
@@ -343,12 +369,12 @@ def apply_kept_cards(fights, cards=None):
     cards = load_kept_cards() if cards is None else cards
     if not cards and not any(f.get('kept') for f in fights):
         return fights
-    listed = {(f.get('sport'), _pair(f)) for f in fights if not f.get('kept')}
+    listed = {(f.get('sport'), _pair_folded(f)) for f in fights if not f.get('kept')}
     cutoff = _retention_cutoff_iso()
     wanted = {}
     for entry in cards:
         bouts = kept_card_fights(entry)
-        if any((b.get('sport'), _pair(b)) in listed for b in bouts):
+        if any((b.get('sport'), _pair_folded(b)) in listed for b in bouts):
             continue                                    # the source lists the card: the source wins
         if all((b.get('date') or '') < cutoff for b in bouts):
             continue                                    # long over: the results archive has it

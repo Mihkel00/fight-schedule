@@ -886,6 +886,11 @@ def fight_view(sport, main, groups, event, slug):
     pending_label = 'Result pending' if in_grace else 'No result on record'
 
     services = list(UFC_WATCH) if sport == 'UFC' else ([(e['streaming'], '')] if e.get('streaming') else [])
+    extra = fight_store.extra_channels(e) if sport == 'Boxing' else None
+    if extra:
+        services = [(name, extra.get('others') or '') for name, _ in services] + [
+            (c['name'], c.get('note') or '') for c in extra['channels']
+            if c['name'].lower() not in (e.get('streaming') or '').lower()]
     watch, plain = [], []
     for name, note in services:
         key = _aff.resolve_provider(name)

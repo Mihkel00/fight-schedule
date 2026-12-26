@@ -17,5 +17,24 @@
       {"fighter1": "Vadim Tukov", "fighter2": "Lucas Bastida"},
       {"fighter1": "Denis Savitsky", "fighter2": "Keivan Safari"}
     ]
+  },
+  {
+    "card": "Łukasz Puczyński vs Krzysztof Twardowski",
+    "sport": "Boxing",
+    "date": "2027-01-29",
+    "time": "TBA",
+    "estimated": false,
+    "venue": "Hala Widowiskowo-Sportowa, Żukowo, Poland",
+    "location": "Hala Widowiskowo-Sportowa, Żukowo, Poland",
+    "streaming": "Polsat Sport / Polsat Box Go",
+    "checked": "2026-12-26",
+    "evidence": "boxingschedule.co has never listed this card. polsatsport.pl (17 and 18 Dec): Rocky Boxing Night XXVII, 29 January 2027, Hala Widowiskowo-Sportowa in Żukowo, on Polsat's sports channels and Polsat Box Go; Puczyński v Twardowski for the Polish cruiserweight title; the semi-finals of a heavyweight tournament; Filip Wąchała, opponent not named. Domalewski v Maroy is the co-main event (his name in Polsat's text is inflected; Tapology spells it Sadiki Maroy, a cruiserweight). No start time is given.",
+    "fights": [
+      {"fighter1": "Łukasz Puczyński", "fighter2": "Krzysztof Twardowski", "is_main_event": true, "weight_class": "Title Polish Cruiserweight"},
+      {"fighter1": "Adrian Domalewski", "fighter2": "Sadiki Maroy", "weight_class": "Cruiserweight"},
+      {"fighter1": "Paweł Wierzbicki", "fighter2": "Krystian Arndt", "weight_class": "Heavyweight"},
+      {"fighter1": "Marian Ivanicki", "fighter2": "Kamil Makowski", "weight_class": "Heavyweight"},
+      {"fighter1": "Filip Wąchała", "fighter2": "TBA"}
+    ]
   }
 ]

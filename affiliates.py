@@ -28,6 +28,7 @@ PROVIDERS = {
     'peacock':            ('Peacock',              'https://www.peacocktv.com/',         ('peacock',)),
     'tillertv':           ('TillerTV',             'https://tiller.tv/',                 ('tiller',)),
     'combat-sports-now':  ('Combat Sports Now',    'https://combatsportsnow.com/',       ('combat sports now',)),
+    'direktesport':       ('DirekteSport',         'https://direktesport.dk/',           ('direktesport',)),
     'wynn-records':       ('Wynn Records Network', 'https://www.wynnrecords.com/',       ('wynn',)),
 }
 
