@@ -15,6 +15,8 @@ check() rejects a preview that:
   - calls a fighter unbeaten who has losses,
   - misses that the fight is a rematch, or invents one,
   - calls a sitting champion a "former champion",
+  - calls a fighter the champion, or says they defend, when they do not hold
+    a title at this fight's weight,
   - writes "edges" for a fighter we have no record for.
 A rejected preview is not shown (see app.get_or_generate_preview).
 """
@@ -62,14 +64,33 @@ def _won_title(fight):
             and not re.search(r'\b(interim|eliminator)\b', notes, re.I))
 
 
-def _current_champion(fights):
-    """Latest fight is a win that won, defended, retained or unified a title."""
-    if not fights:
+# Two names for one weight class, as boxing's sanctioning bodies use them.
+_SAME_DIVISION = {'junior fly': 'light fly', 'junior bantam': 'super fly', 'junior feather': 'super bantam',
+                  'junior light': 'super feather', 'junior welter': 'super light', 'light welter': 'super light',
+                  'junior middle': 'super welter', 'light middle': 'super welter', 'mini fly': 'minimum', 'straw': 'minimum'}
+_DIVISION = re.compile(r'\b(?:(super|light|junior|mini)[\s-]+)?'
+                       r'(minimum|straw|fly|bantam|feather|light|welter|middle|cruiser|bridger|heavy)weight', re.I)
+
+
+def _divisions(text):
+    """The weight classes a text names: 'Won WBO light-middleweight title' -> {'super welter'}."""
+    names = {' '.join(x for x in m if x).lower() for m in _DIVISION.findall(text or '')}
+    return {_SAME_DIVISION.get(n, n) for n in names}
+
+
+def _current_champion(fights, weight_class=None):
+    """Latest fight is a win that won, defended, retained or unified a title,
+    not lost outside the ring since, and at this fight's weight where both are known."""
+    if not fights or not _won_title(fights[0]):
         return False
-    return _won_title(fights[0])
+    notes = fights[0].get('notes') or ''
+    if re.search(r'\b(stripped|vacated|relinquished)\b', notes, re.I):
+        return False
+    held, here = _divisions(notes), _divisions(weight_class)
+    return not (held and here) or bool(held & here)
 
 
-def _fighter_facts(name, profile_entry, tape, before=None):
+def _fighter_facts(name, profile_entry, tape, before=None, weight_class=None):
     p = (profile_entry or {}).get('profile') or {}
     fights = sorted((f for f in p.get('fights') or [] if not before or (f.get('date') or '') < before),
                     key=lambda f: f.get('date') or '', reverse=True)
@@ -83,7 +104,7 @@ def _fighter_facts(name, profile_entry, tape, before=None):
         'age': tape.get('age'), 'height': _clean(tape.get('height')), 'height_cm': tape.get('height_cm'),
         'reach': _clean(tape.get('reach')), 'reach_in': tape.get('reach_in'), 'stance': tape.get('stance'),
         'country': tape.get('nationality'), 'division': p.get('division'),
-        'current_champion': _current_champion(fights),
+        'current_champion': _current_champion(fights, weight_class),
         'recent_fights': [{k: x.get(k) for k in ('date', 'result', 'opponent', 'method', 'round', 'notes', 'event') if x.get(k)}
                           for x in fights[:RECENT_FIGHTS]],
     })
@@ -97,7 +118,7 @@ def build_facts(fighter1, fighter2, sport, weight_class, is_title, profiles, tap
     histories = []
     for name in (fighter1, fighter2):
         entry = profiles.get(key_fn(name))
-        f, fights, url = _fighter_facts(name, entry, tape_fn(entry), before)
+        f, fights, url = _fighter_facts(name, entry, tape_fn(entry), before, weight_class)
         sides.append(f)
         histories.append(fights)
         if url and f['has_record']:
@@ -124,7 +145,7 @@ def has_any_record(facts):
 
 
 # Bump when check() gets stricter: every stored preview is then written and checked again.
-CHECK_VERSION = 3
+CHECK_VERSION = 4
 
 
 def facts_hash(facts):
@@ -158,7 +179,8 @@ RULES:
 - Call a fight "recent" only if it is one of that fighter's two latest fights in recent_fights.
 - Say "title wins" or "title defenses" only exactly as the fight notes say.
 - If previous_meetings is not empty, say it is a rematch and how the earlier fight ended.
-- Only call someone champion if current_champion is true or the recent fight notes say so.
+- Only call a fighter champion, or say they defend a title, if their current_champion is true.
+- title_fight says a title is at stake, not who holds it. If neither current_champion is true, do not write "champion", "defends" or "challenger"; say the title is at stake.
 - {('No record is available for ' + ' and '.join(no_record) + '. Return an empty edge list for them and say nothing specific about them.') if no_record else 'Both fighters have records.'}
 - No predictions, no picking a winner, no hype words like "legend".
 - Respond with the JSON only.{redo}"""
@@ -285,6 +307,18 @@ def _owner(clause, sides, default):
     return hits[0] if len(hits) == 1 else None
 
 
+_HOLDER = re.compile(r"\b(?:[Cc]urrent|[Rr]eigning|[Dd]efending|[Ss]itting|[Uu]nified|[Uu]ndisputed)\s+(?:[\w-]+\s+){0,5}[Cc]hampion\b"
+                     r"|\b(?:[Cc]hampion|[Tt]itle ?holder)\s+[A-Z]"
+                     r"|\b[Dd]efend(?:s|ing)\b[^.]*\b(?:titles?|belts?|championships?|crown)\b"
+                     r"|\b[Cc]hallenger\b")
+
+
+def _says_holder(clause):
+    """'Champion X', 'current champion', 'defends his title', 'challenger Y'; not 'former middleweight champion X'."""
+    return any(not re.search(r'\b(?:former|ex|one-time|once)\b', clause[max(0, m.start() - 40):m.end()], re.I)
+               for m in _HOLDER.finditer(clause))
+
+
 def check(parsed, facts):
     """Problems with a preview, as plain sentences. Empty list = publishable."""
     if not parsed or not parsed.get('context') or not parsed.get('what_to_watch'):
@@ -376,18 +410,23 @@ def check(parsed, facts):
             if not re.search(r'defen[cs]e[^.]*\b' + n + r'\b|\b' + n + r'\b[^.]*defen[cs]e', notes, re.I):
                 probs.append(f'{n} title defenses is not in the record notes')
 
+        # 7. a sitting champion, or a title defence, that the facts do not show
+        holds = me.get('current_champion') if me is not None else any(s.get('current_champion') for s in sides)
+        if not holds and _says_holder(c):
+            probs.append(f"says {me['name'] if me is not None else 'someone'} holds or defends a title, but the facts do not show it")
+
     if re.search(r'\b(unbeaten|undefeated|perfect record)\b', all_text, re.I) and not any(
             s.get('has_record') and (s.get('losses') or 0) == 0 for s in sides):
         probs.append('someone is called unbeaten but both have losses')
 
-    # 7. rematch
+    # 8. rematch
     said_rematch = bool(re.search(_REMATCH_WORDS, all_text, re.I))
     if facts.get('previous_meetings') and not said_rematch:
         probs.append('it is a rematch but the preview does not say so')
     if not facts.get('previous_meetings') and re.search(r'\b(rematch|trilogy|run it back)\b', all_text, re.I):
         probs.append('calls it a rematch but they have not met')
 
-    # 8. "former champion" for a sitting champion
+    # 9. "former champion" for a sitting champion
     if re.search(r'\b(former|ex-|aging former|one-time)\s*champ', all_text, re.I) and any(s.get('current_champion') for s in sides):
         champs = [s['name'] for s in sides if s.get('current_champion')]
         others_former = [s for s in sides if not s.get('current_champion') and any(

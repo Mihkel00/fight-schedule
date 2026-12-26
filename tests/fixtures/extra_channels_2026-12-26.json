@@ -1,0 +1,17 @@
+[
+ {
+  "card": "Janibek Alimkhanuly vs Jacob Bank",
+  "sport": "Boxing",
+  "date": "2027-01-23",
+  "venue": "Forum Horsens, Horsens, Denmark",
+  "channels": [
+   {
+    "name": "DirekteSport",
+    "note": "Denmark"
+   }
+  ],
+  "others": "Most other countries",
+  "checked": "2026-12-26",
+  "evidence": "direktesport.dk/kampsport lists Primetime Fight Night vol. 11 - The Takeover, the whole event live. JV (jv.dk) says the fight is shown on DirekteSport. The promoter's event page (shop.primetimeboxing.dk) says DAZN shows it worldwide. The source lists DAZN only. The same page: Saturday 23 January, 19:00 (18:00 UTC), as the source has it."
+ }
+]

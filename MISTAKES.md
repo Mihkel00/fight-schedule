@@ -6,6 +6,23 @@ points out a mistake or one is discovered — before fixing it.
 
 ---
 
+## 2026-12-26 — A preview called a fighter the champion in a fight for a vacant title
+
+**What happened:** The page of Janibek Alimkhanuly vs Jacob Bank (23 January)
+said "Champion Alimkhanuly defends super middleweight title against undefeated
+challenger Bank". The title is vacant. Alimkhanuly held middleweight titles
+and gave them up to move a class up. Found while checking the page by hand.
+
+**Root cause:** `_current_champion` in previews.py took "his last fight won or
+kept a title" to mean "he is the champion now", and never compared that
+title's weight with this fight's. The check caught "former champion" said of a
+champion, but not the opposite, so nothing looked at whether "champion" and
+"defends" were true.
+
+**Rule:** A fact worked out from history (champion, unbeaten, ranked) is
+checked against the fight it is used for, and a check on a claim covers both
+directions: said when untrue, and denied when true.
+
 ## 2026-12-26 — The schedule report said a hand-checked time had lapsed when it had not
 
 **What happened:** From the first run of the Wikipedia backup on 23 December,

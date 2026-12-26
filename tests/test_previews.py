@@ -1,4 +1,5 @@
 """Grounded previews: written from our stored facts, checked before showing."""
+import pytest
 import json
 import time
 
@@ -271,3 +272,40 @@ def test_no_claims_about_a_fighter_without_record():
     base = {'context': 'Dubois returns', 'fighter1_edge': ['22 of 23 wins by stoppage']}
     assert any('no record' in p for p in P.check(dict(base, what_to_watch="Unknown's knockout power (28 KO wins) is the threat."), facts))
     assert P.check(dict(base, what_to_watch="Unknown's record is unavailable, so watch Dubois's start."), facts) == []
+
+
+# ---- who holds the title (MISTAKES.md 2026-12-26: Alimkhanuly v Bank, a vacant title one class up)
+
+def _title_facts(notes, weight_class='Title Super Middleweight'):
+    profiles = {'al alder': {'profile': {'fights': [{'date': '2025-04-05', 'result': 'Win', 'opponent': 'X Y', 'notes': notes}]}},
+                'bo birch': {'profile': {'fights': [{'date': '2026-07-25', 'result': 'Win', 'opponent': 'Z W', 'notes': None}]}}}
+    tape = {'record': '17-0', 'wins': 17, 'losses': 0, 'ko_wins': 12, 'age': 33}
+    return P.build_facts('Al Alder', 'Bo Birch', 'Boxing', weight_class, True, profiles, lambda e: tape, str.lower)[0]
+
+
+@pytest.mark.parametrize('notes,weight_class,champion', [
+    ('Retained WBO and IBF middleweight titles', 'Title Super Middleweight', False),
+    ('Retained WBO and IBF middleweight titles', 'Title Middleweight', True),
+    ('Won vacant WBA light-middleweight title', 'Title Super Welterweight', True),
+    ('Retained WBA (Super) heavyweight title', 'Title Heavyweight', True),
+    ('Retained WBA light-heavyweight title', 'Title Heavyweight', False),
+    ('Won WBA featherweight title . Later stripped of the title after missing weight', 'Title Featherweight', False),
+    ('Defended the UFC Heavyweight Championship .', '', True)])
+def test_champion_means_at_this_weight_and_still(notes, weight_class, champion):
+    assert _title_facts(notes, weight_class)['fighter1']['current_champion'] is champion
+
+
+def test_the_horsens_preview_is_rejected():
+    facts = _title_facts('Retained WBO and IBF middleweight titles')
+    ok = {'context': 'Both unbeaten fighters meet with a super middleweight title at stake.',
+          'fighter1_edge': ['Former middleweight champion Alder won 12 of 17 by knockout'], 'fighter2_edge': ['Unbeaten in 17 fights'],
+          'what_to_watch': 'Whether the knockout record holds at the new weight.'}
+    assert P.check(ok, facts) == []
+    for bad in ({'context': 'Champion Alder defends super middleweight title against undefeated challenger Birch.'},
+                {'fighter1_edge': ['Current champion with recent title defenses']},
+                {'what_to_watch': "Alder's stance against the undefeated challenger Birch."},
+                {'context': 'Alder defends his titles again.'}):
+        assert any('does not hold' in p or 'holds or defends' in p for p in P.check(dict(ok, **bad), facts)), bad
+    champ = _title_facts('Retained WBO super middleweight title')
+    assert P.check(dict(ok, context='Champion Alder defends the title against challenger Birch.'), champ) == []
+    assert P.check(dict(ok, fighter2_edge=['Current champion at the weight']), champ)      # the other fighter is not

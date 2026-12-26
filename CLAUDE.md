@@ -65,6 +65,10 @@ When the owner points out a mistake, or one is discovered, add an entry to
   The source wins as soon as it lists any bout of the card again. The source
   cannot report a kept card cancelled: taking the entry out of the file does,
   so a kept card is checked again in fight week.
+  It also holds a card the source never listed (Rocky Boxing Night, 29 Jan 2027).
+- Extra channels: `extra_channels.json` (in the repo) adds a national channel the
+  source does not list (DirekteSport for Horsens, 23 Jan 2027) to the fight page's
+  "Where to watch", with the country; matched on sport, date and venue.
 - Held cards: a whole card that leaves the source within 7 days of its date
   (`fight_store.HOLD_DAYS`) stays on the site until its day, marked `held`
   (`fight_store.hold_dropped_cards`, in the scrape only). Not held: a bout
