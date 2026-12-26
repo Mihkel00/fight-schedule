@@ -54,6 +54,42 @@ _preview_jobs = set()
 _preview_jobs_lock = threading.Lock()
 
 
+PREVIEW_STATUS_FILE = 'preview_status.json'
+
+
+def _note_call(error=None):
+    """Keep how the last model call went where the debug API can read it (part=previews)."""
+    try:
+        path = data_path(PREVIEW_STATUS_FILE)
+        try:
+            with open(path, encoding='utf-8') as f:
+                status = json.load(f)
+        except (OSError, ValueError):
+            status = {}
+        now = datetime.now().isoformat()
+        if error:
+            status['last_error'] = {'at': now, 'error': error[:300]}
+        else:
+            status['last_ok_at'] = now
+        _runs.write_json_atomic(path, status)
+    except Exception as e:
+        logger.warning(f"Could not store the preview status: {e}")
+
+
+def status():
+    """The state of the previews of fights from today on: how many are written, up to date or rejected."""
+    today = date.today().isoformat()
+    upcoming = {k: v for k, v in load_previews().items() if k[-10:] >= today and v.get('grounded')}
+    try:
+        with open(data_path(PREVIEW_STATUS_FILE), encoding='utf-8') as f:
+            last = json.load(f)
+    except (OSError, ValueError):
+        last = {}
+    return {'model': PREVIEW_MODEL, 'key_set': bool(ANTHROPIC_API_KEY), **last,
+            'upcoming': {k: {'ok': v.get('ok'), 'generated_at': v.get('generated_at'), 'problems': v.get('problems')}
+                         for k, v in sorted(upcoming.items())}}
+
+
 def _call_preview_model(prompt):
     """One request to the model; the reply text, or None on any failure."""
     if not ANTHROPIC_API_KEY:
@@ -66,11 +102,20 @@ def _call_preview_model(prompt):
             json={"model": PREVIEW_MODEL, "max_tokens": 600, "messages": [{"role": "user", "content": prompt}]},
             timeout=30)
         if r.status_code != 200:
-            logger.error(f"Preview API request failed: {r.status_code}")
+            try:
+                err = r.json().get('error') or {}
+                detail = f"{r.status_code} {err.get('type', '')}: {err.get('message', '')}"
+            except Exception:
+                detail = str(r.status_code)
+            logger.error(f"Preview API request failed: {detail}")
+            _note_call(detail)
             return None
-        return r.json()['content'][0]['text']
+        text = r.json()['content'][0]['text']
+        _note_call()
+        return text
     except Exception as e:
         logger.error(f"Preview generation error: {e}")
+        _note_call(f"{type(e).__name__}: {e}")
         return None
 
 
@@ -106,8 +151,10 @@ def boxing_preview_id(fighter1, fighter2, date_iso):
 def get_or_generate_preview(preview_id, fighter1, fighter2, sport, is_title, weight_class=None, wait=False, fight_date=None):
     """The checked preview for a fight, or None. Previews are written only from
     our stored Wikipedia facts (see previews.py) and regenerated when those facts
-    change. Pages never wait on the model: a missing preview is made in the
-    background (wait=True makes it now, for generate_previews.py)."""
+    or the check changes. Until the new one is written, the stored one stays up if
+    it passes today's check against today's facts. Pages never wait on the model: a
+    missing preview is made in the background (wait=True makes it now, for
+    generate_previews.py)."""
     entry = load_previews().get(preview_id)
     if fight_date and fight_date < date.today().isoformat():
         # A finished fight keeps the preview it had; it is never rewritten with hindsight
@@ -118,14 +165,18 @@ def get_or_generate_preview(preview_id, fighter1, fighter2, sport, is_title, wei
         return None                         # nothing to ground it on: no preview
     if entry and entry.get('grounded') and entry.get('facts_hash') == _previews.facts_hash(facts):
         return entry if entry.get('ok') else None
+    stored = entry if (entry and entry.get('grounded') and entry.get('ok')
+                       and not _previews.check(entry.get('parsed'), facts)) else None
     if not ANTHROPIC_API_KEY:
-        return None
+        return stored
     if wait:
         entry = _make_grounded_preview(preview_id, facts, sources, fighter1, fighter2)
-        return entry if entry and entry.get('ok') else None
+        if entry is None:
+            return stored                   # the model did not answer
+        return entry if entry.get('ok') else None
     with _preview_jobs_lock:
         if preview_id in _preview_jobs:
-            return None
+            return stored
         _preview_jobs.add(preview_id)
 
     def run():
@@ -135,4 +186,4 @@ def get_or_generate_preview(preview_id, fighter1, fighter2, sport, is_title, wei
             with _preview_jobs_lock:
                 _preview_jobs.discard(preview_id)
     threading.Thread(target=run, daemon=True).start()
-    return None
+    return stored

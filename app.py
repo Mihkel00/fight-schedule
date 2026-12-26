@@ -79,7 +79,7 @@ _OWNED = {
     'preview_service': (
         'ANTHROPIC_API_KEY', 'load_previews', 'save_preview', 'PREVIEW_MODEL', '_preview_jobs',
         '_preview_jobs_lock', '_call_preview_model', '_make_grounded_preview', 'boxing_preview_id',
-        'get_or_generate_preview',
+        'get_or_generate_preview', 'PREVIEW_STATUS_FILE',
     ),
     'seo': (
         'INDEXNOW_KEY', 'public_event_urls', 'ping_indexnow', 'PAGE_VERSIONS_FILE', '_versions_lock',

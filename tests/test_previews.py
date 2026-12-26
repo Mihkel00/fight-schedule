@@ -309,3 +309,46 @@ def test_the_horsens_preview_is_rejected():
     champ = _title_facts('Retained WBO super middleweight title')
     assert P.check(dict(ok, context='Champion Alder defends the title against challenger Birch.'), champ) == []
     assert P.check(dict(ok, fighter2_edge=['Current champion at the weight']), champ)      # the other fighter is not
+
+
+def test_a_stored_preview_stays_up_until_its_replacement_is_written(data_dir, monkeypatch):
+    """26 Dec 2026: a stricter check hid every upcoming preview while the model did not answer."""
+    calls = _setup(monkeypatch, [json.dumps(GOOD)])
+    _get()
+    monkeypatch.setattr(P, 'CHECK_VERSION', P.CHECK_VERSION + 1)
+    assert _get()['parsed'] == GOOD and len(calls) == 2, 'the model was asked and did not answer'
+    assert _get(wait=False)['parsed'] == GOOD
+    monkeypatch.setattr(preview_service, 'ANTHROPIC_API_KEY', '')
+    assert _get()['parsed'] == GOOD
+
+
+def test_a_stored_preview_that_fails_the_new_check_goes_at_once(data_dir, monkeypatch):
+    _setup(monkeypatch, [json.dumps(GOOD)])
+    _get()
+    monkeypatch.setattr(P, 'CHECK_VERSION', P.CHECK_VERSION + 1)
+    monkeypatch.setattr(P, 'check', lambda parsed, facts: ['no longer true'])
+    assert _get() is None
+    assert _get(wait=False) is None
+
+
+def test_the_last_error_of_the_model_can_be_read(data_dir, monkeypatch):
+    class Reply:
+        def __init__(self, code, body):
+            self.status_code, self.body = code, body
+
+        def json(self):
+            return self.body
+    real = preview_service._call_preview_model
+    _setup(monkeypatch, [])
+    monkeypatch.setattr(preview_service, '_call_preview_model', real)
+    monkeypatch.setattr(preview_service.requests, 'post', lambda *a, **k: Reply(
+        400, {'error': {'type': 'invalid_request_error', 'message': 'credit balance is too low'}}))
+    assert _get() is None
+    s = preview_service.status()
+    assert s['last_error']['error'] == '400 invalid_request_error: credit balance is too low'
+    assert s['key_set'] is True and 'test-key' not in json.dumps(s) and s['upcoming'] == {}
+    monkeypatch.setattr(preview_service.requests, 'post', lambda *a, **k: Reply(
+        200, {'content': [{'text': json.dumps(GOOD)}]}))
+    assert _get()['ok']
+    s = preview_service.status()
+    assert s['last_ok_at'] and [v['ok'] for v in s['upcoming'].values()] == [True]
