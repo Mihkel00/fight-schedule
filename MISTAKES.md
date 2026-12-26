@@ -6,6 +6,24 @@ points out a mistake or one is discovered — before fixing it.
 
 ---
 
+## 2026-12-26 — The schedule report said a hand-checked time had lapsed when it had not
+
+**What happened:** From the first run of the Wikipedia backup on 23 December,
+the admin's Schedule Changes said the checked times of UFC Fight Night:
+Salkilld vs. Saint Denis no longer applied. They did: visitors saw the right
+times. The backup had added one bout (Tuivasa v Diniz) with no time, and the
+report took "no time" for a new time from the source. The line would also have
+been emailed, had alerts been on.
+
+**Root cause:** The backup made a kind of fight the site had not had before, a
+bout with no time on a card that has times. I tested that the pages, feeds and
+markup took it, but not what the report says about it: my test only asked
+whether the report listed the new fights, and I never read its output.
+
+**Rule:** When a change brings in data of a new shape, run every reader of
+that data on it, the admin's reports and alerts included, and read what they
+say, not only that they ran.
+
 ## 2026-12-21 — Named the wrong fight as the cause of the 28 November traffic spike
 
 **What happened:** On 30 November I told the owner that the 28 November spike

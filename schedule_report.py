@@ -71,7 +71,8 @@ def _correction_states(after, corrections, today):
         keys = [k for k in ('venue', 'event_name') if c.get(k)]
         card = [f for f in after if not f.get('kept') and f.get('sport') == c.get('sport') and keys
                 and all(f.get(k) == c[k] for k in keys) and _said(f)[:10] in days]
-        missed = sorted({_said(f) for f in card if not f.get('source_start')})
+        # a bout the UFC backup added (scrapers/ufc_wikipedia.py) has no time: that is not the source giving another one
+        missed = sorted({_said(f) for f in card if not f.get('source_start') and not (f.get('wiki_page') and not f.get('time'))})
         if not card:
             state = 'over' if days and max(days) < today else 'card not listed'
         elif missed:

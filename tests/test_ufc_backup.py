@@ -308,3 +308,23 @@ def test_pages_with_the_backup(wiki, monkeypatch):
     for path in ('/', '/results', '/calendar/ufc.ics', '/calendar/all.ics', '/llms.txt'):
         assert c.get(path).status_code in (200, 404), path
     assert c.get('/calendar/ufc.ics').status_code == 200
+
+
+def test_a_bout_without_a_time_does_not_end_a_checked_time(wiki, monkeypatch):
+    """The report of 23 December said Sydney's checked times no longer applied, because of one added bout."""
+    import schedule_report
+    out = scrape(monkeypatch, DOWN, seed=stored())
+    sydney = card_of(out, 'UFC Fight Night: Salkilld')
+    assert any(f['time'] is None for f in sydney) and any(f.get('source_start') for f in sydney)
+    report = schedule_report.load()['latest']
+    fix = next(x for x in report['fixes'] if 'Salkilld' in x['card'])
+    assert (fix['state'], fix['source_says']) == ('applied', [])
+    assert not [x for x in report['look'] if 'no longer applies' in x['text']]
+    # another time from the source still ends it
+    for f in sydney:
+        if f.get('source_start'):
+            f.pop('source_start')
+            f['date'], f['time'] = '2027-02-06', '20:00'
+    fix = next(x for x in schedule_report._correction_states(out, fight_store.load_time_corrections(), '2026-12-23')
+               if 'Salkilld' in x['card'])
+    assert (fix['state'], fix['source_says']) == ('not applied', ['2027-02-06 20:00'])
