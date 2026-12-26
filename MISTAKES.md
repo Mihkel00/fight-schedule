@@ -47,6 +47,11 @@ champion, but not the opposite, so nothing looked at whether "champion" and
 checked against the fight it is used for, and a check on a claim covers both
 directions: said when untrue, and denied when true.
 
+**Found later the same day:** the correction only covered the page before the
+fight. A finished fight shows its stored preview unchecked, so the false text
+would have come back on 24 January. A wrong text is followed through every state
+its page can be in (before, on the day, after), not only the one looked at.
+
 ## 2026-12-26 — The schedule report said a hand-checked time had lapsed when it had not
 
 **What happened:** From the first run of the Wikipedia backup on 23 December,

@@ -253,7 +253,8 @@ def page_worth_indexing(main, n_other, preview_entry):
     """The sitemap's side of design.worth_indexing: the main event's stored tapes, the other bouts on the
     card, and whether a checked preview is on file (a grounded entry that passed its check)."""
     has_tape = bool(main.get('fighter1_tape') or main.get('fighter2_tape'))
-    has_preview = bool(preview_entry and preview_entry.get('grounded') and preview_entry.get('ok'))
+    has_preview = bool(preview_entry and preview_entry.get('grounded') and preview_entry.get('ok')
+                       and preview_service.shown_for(main.get('date')))
     return design.worth_indexing(main, n_other, has_tape, has_preview)
 
 

@@ -48,6 +48,17 @@ def save_preview(preview_id, preview_data):
 PREVIEW_MODEL = 'claude-haiku-4-5-20251001'
 
 
+# Previews are off for fights on or after this day (the owner's decision, 2026-12-26):
+# none is written, and a stored one is not shown, before the fight or after it.
+# Earlier fights keep theirs. None turns previews on again for every fight.
+PREVIEWS_OFF_FROM = '2026-12-26'
+
+
+def shown_for(fight_date):
+    """Whether a fight on this day (ISO) may have a preview at all."""
+    return PREVIEWS_OFF_FROM is None or not fight_date or fight_date < PREVIEWS_OFF_FROM
+
+
 _preview_jobs = set()
 
 
@@ -85,7 +96,7 @@ def status():
             last = json.load(f)
     except (OSError, ValueError):
         last = {}
-    return {'model': PREVIEW_MODEL, 'key_set': bool(ANTHROPIC_API_KEY), **last,
+    return {'off_from': PREVIEWS_OFF_FROM, 'model': PREVIEW_MODEL, 'key_set': bool(ANTHROPIC_API_KEY), **last,
             'upcoming': {k: {'ok': v.get('ok'), 'generated_at': v.get('generated_at'), 'problems': v.get('problems')}
                          for k, v in sorted(upcoming.items())}}
 
@@ -155,6 +166,8 @@ def get_or_generate_preview(preview_id, fighter1, fighter2, sport, is_title, wei
     it passes today's check against today's facts. Pages never wait on the model: a
     missing preview is made in the background (wait=True makes it now, for
     generate_previews.py)."""
+    if not shown_for(fight_date):
+        return None
     entry = load_previews().get(preview_id)
     if fight_date and fight_date < date.today().isoformat():
         # A finished fight keeps the preview it had; it is never rewritten with hindsight
