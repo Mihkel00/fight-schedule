@@ -3,6 +3,9 @@ import pytest
 import json
 import time
 
+import seo
+import time_machine
+
 import app as A
 import preview_service
 import profile_store
@@ -352,3 +355,26 @@ def test_the_last_error_of_the_model_can_be_read(data_dir, monkeypatch):
     assert _get()['ok']
     s = preview_service.status()
     assert s['last_ok_at'] and [v['ok'] for v in s['upcoming'].values()] == [True]
+
+
+def test_previews_are_off_from_a_day(data_dir, monkeypatch):
+    calls = _setup(monkeypatch, [json.dumps(GOOD)])
+    args = ('p', 'Daniel Dubois', 'Fabio Wardley', 'Boxing', True, 'Title Heavyweight')
+    monkeypatch.setattr(preview_service, 'PREVIEWS_OFF_FROM', None)
+    assert A.get_or_generate_preview(*args, wait=True, fight_date='2026-10-17')['ok']       # stored while on
+    monkeypatch.setattr(preview_service, 'PREVIEWS_OFF_FROM', '2026-10-17')
+    for clock in ('2026-10-02', '2026-10-20'):          # not before the fight, and not once it is over
+        with time_machine.travel(clock + 'T12:00:00Z'):
+            assert A.get_or_generate_preview(*args, wait=True, fight_date='2026-10-17') is None
+            assert A.get_or_generate_preview('new', *args[1:], wait=True, fight_date='2026-10-24') is None
+    assert len(calls) == 1, 'the model is not asked while previews are off'
+    entry = A.load_previews()['p']
+    assert not seo.page_worth_indexing({'date': '2026-10-17'}, 0, entry), 'and it cannot hold a page in the sitemap'
+    monkeypatch.setattr(preview_service, 'PREVIEWS_OFF_FROM', '2026-10-18')
+    with time_machine.travel('2026-10-20T12:00:00Z'):
+        assert A.get_or_generate_preview(*args, wait=True, fight_date='2026-10-17')['ok'], 'an earlier fight keeps its own'
+
+
+def test_the_live_switch_and_the_homepage(client):
+    assert preview_service.PREVIEWS_OFF_FROM == '2026-12-26'
+    assert 'AI-powered' not in client.get('/').get_data(as_text=True)

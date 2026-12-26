@@ -10,19 +10,25 @@ points out a mistake or one is discovered — before fixing it.
 
 **What happened:** The merge that corrected the Horsens preview raised
 `CHECK_VERSION`, so every stored preview of an upcoming fight had to be written
-again. The replacements did not arrive: 27 of 27 upcoming fight pages checked
-after the deploy had no preview. I had told the owner only that one "may be
-missing for a short while".
+again. The replacements did not arrive, because the Anthropic account was out of
+credit; the newest stored preview is from 18 November. I then told the owner that
+27 of 27 upcoming fight pages had lost their preview. That was wrong too: most
+had never had one. Of the four stored previews that still matched a page, one came
+back with the fix, the false Horsens one is meant to stay hidden, and at most two
+were lost.
 
 **Root cause:** A preview due for rewriting was hidden at once, so the page
 depended on the model answering at that moment. I raised the version without
 first checking that the model was answering on the live site, and nothing
 could have told me: a failed call was written only to the server's log.
+The wrong count came from looking only after the deploy, with nothing from
+before it to compare with.
 
 **Rule:** Never take down stored content before its replacement exists. Test
 the old one against the new rules and keep showing it if it passes. A step that
 depends on an outside service gets a state that can be read from outside, and
-that state is read before the step is relied on.
+that state is read before the step is relied on. "Lost" is said only of what
+was there before: take the count before the deploy.
 
 ## 2026-12-26 — A preview called a fighter the champion in a fight for a vacant title
 
@@ -40,6 +46,11 @@ champion, but not the opposite, so nothing looked at whether "champion" and
 **Rule:** A fact worked out from history (champion, unbeaten, ranked) is
 checked against the fight it is used for, and a check on a claim covers both
 directions: said when untrue, and denied when true.
+
+**Found later the same day:** the correction only covered the page before the
+fight. A finished fight shows its stored preview unchecked, so the false text
+would have come back on 24 January. A wrong text is followed through every state
+its page can be in (before, on the day, after), not only the one looked at.
 
 ## 2026-12-26 — The schedule report said a hand-checked time had lapsed when it had not
 

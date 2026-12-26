@@ -58,7 +58,14 @@ When the owner points out a mistake, or one is discovered, add an entry to
   sets a time per fight, as 24-hour UTC, and marks it checked; it cannot move
   a date, anything that is not `HH:MM` is refused and ignored, and its list
   says which overrides match no fight.
-- AI previews (`preview_service.py`, checks in `previews.py`): one is rewritten
+- AI previews are off since 2026-12-26 (the owner's decision: visitors come for
+  times and channels, and the previews kept getting facts wrong). The switch is
+  `PREVIEWS_OFF_FROM` in `preview_service.py`: fights on or after that day have
+  none, finished ones before it keep theirs. Do not turn it on unasked. Turning
+  it on also shows stored texts of fights finished since, the false Horsens one
+  included, so clear those first; the Anthropic account has no credit; and the
+  homepage's descriptions no longer mention previews.
+  How they work when on (`preview_service.py`, checks in `previews.py`): one is rewritten
   when its facts or `CHECK_VERSION` change; until then the stored one stays up
   if it passes the current check. `part=previews` in the debug API shows
   the last error from the model and the state of each upcoming preview: read it
